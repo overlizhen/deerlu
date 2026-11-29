@@ -2,7 +2,7 @@ package com.deerlu.app
 
 import android.content.Context
 import com.deerlu.app.data.api.ApiConfig
-import com.deerlu.app.data.api.DeviceWidgetSession
+import com.deerlu.app.data.api.BackgroundAccountSession
 import com.deerlu.app.data.model.TaskProgress
 import com.deerlu.app.data.viewmodel.BackgroundAccountResult
 import com.deerlu.app.data.viewmodel.TaskBackgroundRunner
@@ -49,10 +49,10 @@ internal object ScheduledTaskRunner {
         // 取整条 AccountEntry：昵称在 info 里，只取 Account 会退化成显示手机号
         val entries =
             withContext(Dispatchers.IO) {
-                DeviceWidgetSession.accountEntries(context)
+                BackgroundAccountSession.accountEntries(context)
             }
         if (entries.isEmpty()) return Outcome(skippedReason = "没有已登录的账号")
-        val session = DeviceWidgetSession()
+        val session = BackgroundAccountSession()
         // 通知界面这一轮从后台开始：任务页据此点亮「运行中」、锁定账号勾选
         TaskRunBridge.startBackground()
         return try {

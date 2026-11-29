@@ -93,48 +93,6 @@
             android:theme="@style/Theme.Wash"
             tools:replace="android:screenOrientation,android:theme" />
 
-        <receiver
-            android:name=".DeviceWidgetProvider"
-            android:exported="false"
-            android:label="@string/device_widget_label">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/device_widget_info" />
-        </receiver>
-
-        <service
-            android:name=".DeviceWidgetStartService"
-            android:exported="false"
-            android:foregroundServiceType="dataSync" />
-        <service
-            android:name=".DeviceWidgetCollectionService"
-            android:exported="false"
-            android:permission="android.permission.BIND_REMOTEVIEWS" />
-
-        <activity
-            android:name=".DeviceWidgetConfigureActivity"
-            android:exported="true"
-            android:label="@string/device_widget_choose">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
-            </intent-filter>
-        </activity>
-
-        <service
-            android:name="com.deerlu.app.DeviceTileService"
-            android:exported="true"
-            android:icon="@drawable/ic_tile_device"
-            android:label="@string/tile_device_label"
-            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"
-            tools:ignore="MissingClass">
-            <intent-filter>
-                <action android:name="android.service.quicksettings.action.QS_TILE" />
-            </intent-filter>
-        </service>
-
         <service
             android:name="com.deerlu.app.RunForegroundService"
             android:exported="false"

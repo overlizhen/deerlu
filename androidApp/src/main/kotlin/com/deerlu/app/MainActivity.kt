@@ -27,8 +27,6 @@ class MainActivity : ComponentActivity() {
         // 初始化洗衣机模块（胖乖生活）的全局上下文
         com.deerlu.app.fusion.WashFusion.init()
         AppStorage.instance = PersistentStorage(applicationContext)
-        DeviceTile.controller = AndroidDeviceTileController(applicationContext)
-        DeviceWidgets.controller = AndroidDeviceWidgetController(applicationContext)
         ApiConfig.init(
             gateway = BuildConfig.API_GATEWAY,
             salt = BuildConfig.SIGN_SALT,
@@ -84,14 +82,6 @@ class MainActivity : ComponentActivity() {
             return
         }
         when (intent?.action) {
-            IntentActions.ACTION_OPEN_WIDGET_DEVICE -> {
-                val deviceId = intent.getStringExtra(IntentActions.EXTRA_DEVICE_ID)
-                val accountKey = intent.getStringExtra(IntentActions.EXTRA_WIDGET_ACCOUNT)
-                if (!deviceId.isNullOrBlank() && !accountKey.isNullOrBlank()) {
-                    AppRequests.openWidgetDevice.request(DeviceWidgetTarget(accountKey, deviceId))
-                }
-            }
-
             IntentActions.ACTION_SCAN -> {
                 AppRequests.scan.request()
             }

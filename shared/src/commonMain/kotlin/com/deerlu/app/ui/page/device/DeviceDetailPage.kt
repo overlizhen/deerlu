@@ -31,9 +31,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.deerlu.app.DeviceTile
-import com.deerlu.app.DeviceTileResult
-import com.deerlu.app.DeviceWidgets
 import com.deerlu.app.copyToClipboard
 import com.deerlu.app.data.model.DeviceOption
 import com.deerlu.app.data.model.DeviceSubState
@@ -185,7 +182,7 @@ fun DeviceDetailPage(
     val liveDevice = state.devices.firstOrNull { it.id == deviceId }
     val detail = viewModel.deviceDetail?.takeIf { it.id == deviceId }
 
-    LaunchedEffect(deviceId, state.account.preferredToken, viewModel.widgetDeviceOpenId) {
+    LaunchedEffect(deviceId, state.account.preferredToken) {
         if (state.account.hasAnyToken) viewModel.loadDeviceDetail(deviceId)
     }
 
@@ -217,7 +214,6 @@ fun DeviceDetailPage(
     var selectedChannel by remember(deviceId) { mutableStateOf(-1) }
     var showStartConfirm by remember(deviceId) { mutableStateOf(false) }
     var showSettleConfirm by remember(deviceId) { mutableStateOf(false) }
-    var showTileConfirm by remember(deviceId) { mutableStateOf(false) }
     var showNoteEdit by remember(deviceId) { mutableStateOf(false) }
     var showAliasEdit by remember(deviceId) { mutableStateOf(false) }
     var showAccountPicker by remember(deviceId) { mutableStateOf(false) }
@@ -488,28 +484,6 @@ fun DeviceDetailPage(
         )
     }
 
-    if (showTileConfirm) {
-        ConfirmDialog(
-            title = "创建设备快捷设置图块",
-            message = "确定要创建设备快捷设置图块吗？",
-            appBlur = state.appBlur,
-            onConfirm = {
-                DeviceTile.bind(deviceId, name) { result ->
-                    showToast(
-                        when (result) {
-                            DeviceTileResult.ADDED -> "已添加设备快捷设置图块"
-                            DeviceTileResult.ALREADY_ADDED -> "图块已存在，已更新为当前设备"
-                            DeviceTileResult.UNSUPPORTED -> "请在快捷设置面板中手动添加图块"
-                            DeviceTileResult.CANCELLED -> "已取消添加图块"
-                            DeviceTileResult.FAILED -> "创建失败"
-                        },
-                    )
-                }
-                showTileConfirm = false
-            },
-            onDismiss = { showTileConfirm = false },
-        )
-    }
 
     if (showNoteEdit) {
         DeviceNoteEditDialog(

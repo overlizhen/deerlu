@@ -40,7 +40,6 @@ object AppRequests {
     // 桌面快捷方式
     val scan = UiCommand()
     val startDevice = UiRequest<String?>(null)
-    val openWidgetDevice = UiRequest<DeviceWidgetTarget?>(null)
 
     // 值为是否后台执行（bg）：false=跳转任务页并运行，true=后台执行不跳转
     val runTasks = UiRequest<Boolean?>(null)
