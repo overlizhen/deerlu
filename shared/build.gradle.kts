@@ -1,0 +1,108 @@
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import java.util.Properties
+
+plugins {
+    alias(libs.plugins.kotlinMultiplatform)
+    alias(libs.plugins.androidMultiplatformLibrary)
+    alias(libs.plugins.composeMultiplatform)
+    alias(libs.plugins.composeCompiler)
+    alias(libs.plugins.kotlinSerialization)
+    alias(libs.plugins.aboutLibraries)
+    alias(libs.plugins.spotless)
+}
+
+aboutLibraries {
+    export {
+        outputFile = file("src/commonMain/composeResources/files/aboutlibraries.json")
+        prettyPrint = true
+    }
+}
+
+compose.resources {
+    publicResClass = true
+    packageOfResClass = "com.deerlu.app.shared.resources"
+}
+
+kotlin {
+    compilerOptions {
+        freeCompilerArgs.add("-Xexpect-actual-classes")
+    }
+
+    android {
+        namespace = "com.deerlu.app.shared"
+        compileSdk = 37
+        minSdk = 26
+
+        compilerOptions {
+            jvmTarget = JvmTarget.JVM_21
+        }
+        androidResources {
+            enable = true
+        }
+        withHostTest {
+            isIncludeAndroidResources = true
+        }
+        withDeviceTestBuilder {
+            sourceSetTreeName = "test"
+        }.configure {
+            instrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        }
+    }
+
+    sourceSets {
+        androidMain.dependencies {
+            implementation(project(":wash"))
+            implementation(libs.androidx.core.ktx)
+            implementation(libs.ktor.okhttp)
+            implementation(libs.ktorLogging)
+            implementation(libs.androidx.activity.compose)
+            implementation(libs.alipay.sdk)
+            implementation(libs.wechat.sdk)
+            implementation(libs.androidx.camera.core)
+            implementation(libs.androidx.camera.camera2)
+            implementation(libs.androidx.camera.lifecycle)
+            implementation(libs.androidx.camera.view)
+            implementation(libs.zxing.core)
+            // 定时任务的「后台运行」：Android 12+ 禁止后台启动前台服务，后台执行只能交给 WorkManager 调度
+            implementation(libs.androidx.work.runtime)
+        }
+        commonMain.dependencies {
+            @Suppress("DEPRECATION")
+            implementation("org.jetbrains.compose.components:components-resources:${libs.versions.composeMultiplatform.get()}")
+            implementation(libs.compose.runtime)
+            implementation(libs.compose.foundation)
+            implementation(libs.compose.ui)
+            implementation(libs.androidx.lifecycle.viewmodelCompose)
+            implementation(libs.miuix.ui)
+            implementation(libs.miuix.icons)
+            implementation(libs.miuix.preference)
+            implementation(libs.miuix.navigation)
+            implementation(libs.miuix.blur)
+            implementation(libs.miuix.shader)
+            implementation(libs.coil.compose)
+            implementation(libs.coil.network.ktor)
+            implementation(libs.ktor.core)
+            implementation(libs.ktorContentNegotiation)
+            implementation(libs.ktorSerializationJson)
+            implementation(libs.kotlinxSerializationJson)
+            implementation(libs.aboutlibraries.compose.core)
+            implementation(libs.markdown)
+        }
+        commonTest.dependencies {
+            implementation(libs.kotlin.test)
+        }
+    }
+}
+
+// 依赖变化时自动重新生成开源许可清单，供 Compose Resources 读取
+tasks
+    .matching {
+        it.name in
+            setOf(
+                "prepareComposeResourcesTaskForCommonMain",
+                "copyNonXmlValueResourcesForCommonMain",
+                "convertXmlValueResourcesForCommonMain",
+            )
+    }.configureEach {
+        dependsOn("exportLibraryDefinitions")
+    }

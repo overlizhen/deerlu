@@ -1,0 +1,56 @@
+# Gradle & Kotlin build output
+.gradle/
+.kotlin/
+build/
+.cxx/
+.externalNativeBuild/
+/captures/
+
+# Android build artifacts
+*.apk
+*.aab
+*.ap_
+*.dex
+output.json
+
+# Local configuration & signing
+local.properties
+secrets.properties
+*.jks
+*.keystore
+
+# Android Studio / IntelliJ
+.idea/
+*.iml
+.navigation/
+
+# Xcode / iOS
+DerivedData/
+xcuserdata/
+*.xcuserstate
+
+# Misc
+.DS_Store
+*.log
+*.hprof
+*.orig
+*.rej
+.env
+
+AGENTS.md
+
+# 本地构建缓存与临时文件
+.tmp/
+
+# 本地临时草稿：截图/调试输出/工具缓存（不发布）
+/.altmp/
+/.altmp2/
+/.tmpmiuix/
+/_icon_work/
+/.*.png
+/.*.xml
+/.*.py
+/.*.txt
+/*.log
+/convert*.py
+/convert_*.py

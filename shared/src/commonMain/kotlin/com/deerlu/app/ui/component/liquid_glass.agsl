@@ -1,0 +1,53 @@
+uniform float2 uSize;
+uniform float uRadius;
+uniform float uRefract;
+uniform float uBevel;
+uniform float uRim;
+uniform float4 uTint;
+uniform float uAlpha;
+
+float roundedBoxSDF(float2 p, float2 halfSize, float r) {
+    float2 q = abs(p) - halfSize + r;
+    return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
+}
+
+half4 main(float2 fragCoord) {
+    float2 p = fragCoord - uSize * 0.5;
+    float2 halfSize = uSize * 0.5;
+    float dist = roundedBoxSDF(p, halfSize, uRadius);
+
+    // inside mask with 1.5px AA
+    float aa = 1.5;
+    float inside = 1.0 - smoothstep(-aa, aa, dist);
+    if (inside <= 0.001) { return half4(0.0); }
+
+    // inward distance from edge (0 at edge, grows inward)
+    float edge = -dist;
+
+    // superellipse-ish refraction: bend a fake gradient harshly near the rim
+    float2 n = p / halfSize;
+    // rim sheen: bright near top edge, glassy refraction band along the perimeter
+    float rimBand = exp(-edge / uBevel);
+    // fresnel: strongest at rounded ends/corners (based on normalized radius)
+    float radial = length(n);
+    float fresnel = smoothstep(0.55, 1.0, radial) * smoothstep(0.0, uBevel*1.5, edge);
+
+    // specular highlight sweeping diagonally across the top
+    float spec = exp(-pow((fragCoord.y - uSize.y*0.18), 2.0) / (uSize.y*0.5)) *
+                 smoothstep(-aa, aa, -dist) * 0.0 + 
+                 pow(max(0.0, 1.0 - abs(fragCoord.y/uSize.y - 0.12)*3.0), 2.0) * 0.35;
+
+    // base glass tint
+    float3 col = uTint.rgb;
+    // refraction brightening near rim (light bends) + subtle chromatic offset
+    col += uRim * rimBand * 0.9;
+    col += fresnel * 0.35;
+    col += spec;
+    // slight darkening toward center for depth
+    col *= mix(1.0, 0.92, smoothstep(0.0, 0.5, edge / min(halfSize.x, halfSize.y)));
+
+    float a = uAlpha * inside;
+    // rim alpha boost for crisp glass edge
+    a = clamp(a + rimBand * 0.25 * inside, 0.0, 1.0);
+    return half4(col * a, a);
+}

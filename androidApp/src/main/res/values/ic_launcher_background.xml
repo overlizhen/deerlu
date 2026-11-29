@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ic_launcher_background">#19526C</color>
+    <!-- 品牌蓝：启动窗口 / 开屏动画背景，与图标底色一致 -->
+    <color name="brand_splash">#19526C</color>
+</resources>

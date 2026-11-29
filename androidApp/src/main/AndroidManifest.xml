@@ -1,0 +1,187 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <uses-sdk tools:overrideLibrary="top.yukonga.miuix.kmp.blur" />
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
+    <uses-permission
+        android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"
+        tools:ignore="BatteryLife" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.NFC" />
+    <!-- 定时任务：开机后重排闹钟；精确闹钟在 Android 14+ 默认不授予，未授予时自动降级为窗口闹钟 -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+
+    <uses-feature
+        android:name="android.hardware.camera.any"
+        android:required="false" />
+    <uses-feature
+        android:name="android.hardware.nfc"
+        android:required="false" />
+
+    <!-- Android 11+ 包可见性：查询微信/支付宝是否安装，不声明会一律返回未安装 -->
+    <queries>
+        <package android:name="com.tencent.mm" />
+        <package android:name="com.eg.android.AlipayGphone" />
+        <package android:name="com.unionpay" />
+        <package android:name="com.android.bankabc" />
+    </queries>
+
+    <application
+        android:allowBackup="true"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.ILife">
+        <activity
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:name=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+
+            <!-- 快捷指令 / 外部链接：ilife798://<资源>/<动作>，与 iOS 共用同一套 scheme 与解析逻辑。
+                 除主 scheme 外还注册非官方商店分发时常用的反向域名别名。 -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="ilife798" />
+                <data android:scheme="com.deerlu.app" />
+            </intent-filter>
+            <!-- NFC 标签按应用包名（mimeType=application/<包名>）拉起本应用并携带设备链接 -->
+            <intent-filter>
+                <action android:name="android.nfc.action.NDEF_DISCOVERED" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="application/${applicationId}" />
+            </intent-filter>
+            <!-- 标签直接写应用自身 scheme 链接时拉起 -->
+            <intent-filter>
+                <action android:name="android.nfc.action.NDEF_DISCOVERED" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="ilife798s" />
+            </intent-filter>
+            <!-- 标签 URI 记录为设备/二维码链接时以 NDEF intent 拉起 -->
+            <intent-filter>
+                <action android:name="android.nfc.action.NDEF_DISCOVERED" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="https" />
+                <data android:host="i.ilife798.com" />
+                <data android:pathPrefix="/q" />
+                <data android:pathPrefix="/nfc" />
+            </intent-filter>
+        </activity>
+
+        <activity
+            android:name="com.journeyapps.barcodescanner.CaptureActivity"
+            android:screenOrientation="fullSensor"
+            android:theme="@style/Theme.Wash"
+            tools:replace="android:screenOrientation,android:theme" />
+
+        <receiver
+            android:name=".DeviceWidgetProvider"
+            android:exported="false"
+            android:label="@string/device_widget_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/device_widget_info" />
+        </receiver>
+
+        <service
+            android:name=".DeviceWidgetStartService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+        <service
+            android:name=".DeviceWidgetCollectionService"
+            android:exported="false"
+            android:permission="android.permission.BIND_REMOTEVIEWS" />
+
+        <activity
+            android:name=".DeviceWidgetConfigureActivity"
+            android:exported="true"
+            android:label="@string/device_widget_choose">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+
+        <service
+            android:name="com.deerlu.app.DeviceTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_tile_device"
+            android:label="@string/tile_device_label"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"
+            tools:ignore="MissingClass">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <service
+            android:name="com.deerlu.app.RunForegroundService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+
+        <!-- WorkManager 的 expedited 任务通过这个服务提升优先级。
+             Android 14+ 要求它必须声明前台服务类型，否则会抛 MissingForegroundServiceTypeException；
+             这里按数据同步类型声明，与定时任务的实际用途一致。 -->
+        <service
+            android:name="androidx.work.impl.foreground.SystemForegroundService"
+            android:foregroundServiceType="dataSync"
+            tools:node="merge" />
+
+        <!-- 定时任务：闹钟到点有两个落点，
+             ① 前台运行 → Activity 型 PendingIntent 直接拉起本应用，不经过接收器；
+             ② 后台运行 → 广播型 PendingIntent 到这里，先尝试拉起下面这个前台服务，
+                被系统拒绝时再降级交给 WorkManager 调度执行 -->
+        <receiver
+            android:name=".TaskAlarmReceiver"
+            android:exported="false" />
+
+        <!-- 定时任务后台运行的执行者：前台服务的进程优先级高，国产 ROM 的冻结器不会动它，
+             闹钟一到就能真正跑起来；不导出，只能由本应用的闹钟广播唤起 -->
+        <service
+            android:name=".ScheduledTaskService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+
+        <!-- 开机与升级后重排闹钟：系统广播的发送方是系统进程，必须导出；
+             两个 action 都是受保护广播，外部应用无法伪造 -->
+        <receiver
+            android:name=".TaskBootReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- 微信支付回调入口：类名与包名固定为 <applicationId>.wxapi.WXPayEntryActivity，不能改 -->
+        <activity
+            android:name="com.deerlu.app.wxapi.WXPayEntryActivity"
+            android:exported="true"
+            android:launchMode="singleTop"
+            android:taskAffinity="${applicationId}"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
+    </application>
+
+</manifest>

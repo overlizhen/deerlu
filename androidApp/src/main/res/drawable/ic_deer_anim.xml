@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:drawable="@drawable/ic_deer_splash">
+    <target
+        android:name="deer"
+        android:animation="@animator/deer_in" />
+</animated-vector>

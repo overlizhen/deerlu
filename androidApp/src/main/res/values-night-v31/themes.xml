@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <style name="Theme.ILife" parent="android:Theme.Material.NoActionBar">
+        <!-- 系统启动窗口只铺品牌蓝（系统开屏页不支持延迟动画，鹿统一交给 App 内开屏层） -->
+        <item name="android:forceDarkAllowed">false</item>
+        <item name="android:windowBackground">@color/brand_splash</item>
+        <item name="android:windowSplashScreenBackground">@color/brand_splash</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_blank</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">@android:color/transparent</item>
+    </style>
+
+</resources>

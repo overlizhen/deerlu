@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_scan"
+        android:shortcutId="scan_qr"
+        android:shortcutLongLabel="@string/shortcut_scan_long"
+        android:shortcutShortLabel="@string/shortcut_scan_short">
+        <intent
+            android:action="com.deerlu.app.action.SCAN"
+            android:targetClass="com.deerlu.app.MainActivity"
+            android:targetPackage="com.deerlu.app" />
+    </shortcut>
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_tasks"
+        android:shortcutId="run_tasks"
+        android:shortcutLongLabel="@string/shortcut_run_tasks_long"
+        android:shortcutShortLabel="@string/shortcut_run_tasks_short">
+        <intent
+            android:action="com.deerlu.app.action.RUN_TASKS"
+            android:targetClass="com.deerlu.app.MainActivity"
+            android:targetPackage="com.deerlu.app" />
+    </shortcut>
+</shortcuts>
