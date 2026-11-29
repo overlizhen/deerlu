@@ -9,12 +9,9 @@
 > 本项目在 ilife798（慧生活798，作者 Jursin）与 Night-stars-1/wash（胖乖生活）两个上游项目的基础上合并、改造而来，**作者：Lizhen**。上游代码版权归各自作者所有，本项目仅做整合与界面重做。
 
 <p align="center">
-  <img src="docs/screenshots/1.jpg" width="46%" alt="首页" />
-  <img src="docs/screenshots/2.jpg" width="46%" alt="扫码" />
-</p>
-<p align="center">
-  <img src="docs/screenshots/3.jpg" width="46%" alt="热水任务" />
-  <img src="docs/screenshots/4.jpg" width="46%" alt="我的" />
+  <img src="docs/screenshots/1.jpg" width="31%" alt="首页" />
+  <img src="docs/screenshots/2.jpg" width="31%" alt="扫码" />
+  <img src="docs/screenshots/3.jpg" width="31%" alt="热水任务" />
 </p>
 
 ---
