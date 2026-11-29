@@ -8,7 +8,6 @@ import com.deerlu.app.AppStorage
 import com.deerlu.app.RunNotifications
 import com.deerlu.app.StorageKeys
 import com.deerlu.app.data.api.APP_TYPE_DEVICE
-import com.deerlu.app.data.api.APP_TYPE_POINTS
 import com.deerlu.app.data.api.DevResult
 import com.deerlu.app.data.api.DevStatusResult
 import com.deerlu.app.data.api.IlifeApi
@@ -121,11 +120,7 @@ class DeviceController(
         val list = getState().accountList
         if (index !in list.indices) return null
         val account = list[index].account
-        return when {
-            account.appToken.isNotEmpty() -> DeviceAuth(account.appToken, APP_TYPE_DEVICE, index)
-            account.token.isNotEmpty() -> DeviceAuth(account.token, APP_TYPE_POINTS, index)
-            else -> null
-        }
+        return account.appToken.takeIf { it.isNotEmpty() }?.let { DeviceAuth(it, APP_TYPE_DEVICE, index) }
     }
 
     // 该账号能否用于设备控制（具备任一可用 token）
@@ -179,7 +174,7 @@ class DeviceController(
         scope.launch {
             try {
                 val wallet = api.getWalletOwner(auth.token)
-                val mission = api.getMissionList(auth.token, isApp = auth.appType == APP_TYPE_DEVICE)
+                val mission = api.getMissionList(auth.token)
                 // 账号列表可能已变（切号/删除），下标失效则丢弃结果
                 val latest = deviceAuthOf(index)
                 val stillValid = latest != null && latest.token == auth.token && latest.appType == auth.appType
@@ -249,10 +244,9 @@ class DeviceController(
     )
 
     private fun deviceAuth(): DeviceAuth {
-        val useApp = getState().account.appToken.isNotEmpty()
         return DeviceAuth(
-            token = if (useApp) getState().account.appToken else getState().account.token,
-            appType = if (useApp) APP_TYPE_DEVICE else APP_TYPE_POINTS,
+            token = getState().account.appToken,
+            appType = APP_TYPE_DEVICE,
             accountIndex = getState().currentAccountIndex,
         )
     }
@@ -268,7 +262,7 @@ class DeviceController(
     private fun isCurrentToken(token: String): Boolean {
         if (token.isEmpty()) return false
         val account = getState().account
-        if (account.token == token || account.appToken == token) return true
+        if (account.appToken == token) return true
         // 详情页临时选了其它账号时，该账号的 token 也算有效，否则结果会被当作过期丢弃
         val picked = deviceAccountPicks.values.mapNotNullTo(mutableSetOf()) { deviceAuthOf(it)?.token }
         return token in picked

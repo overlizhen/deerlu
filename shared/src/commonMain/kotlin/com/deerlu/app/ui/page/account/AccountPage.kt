@@ -78,7 +78,7 @@ private fun maskCredential(value: String): String {
 fun AccountPage(
     viewModel: AppViewModel,
     onBack: () -> Unit,
-    onLoginClick: (isAlipay: Boolean) -> Unit = {},
+    onLoginClick: () -> Unit = {},
     onCardBagClick: () -> Unit = {},
 ) {
     val state = viewModel.state
@@ -154,7 +154,7 @@ fun AccountPage(
 
                 AppButton(
                     modifier = Modifier.fillMaxWidth(),
-                    onClick = { onLoginClick(false) },
+                    onClick = { onLoginClick() },
                 ) {
                     Icon(
                         imageVector = MiuixIcons.Import,

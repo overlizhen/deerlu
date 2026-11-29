@@ -98,7 +98,7 @@ class TaskBackgroundRunner(
 
         runDailySignin(account, missionList, label, prefix)?.let { gained += it }
 
-        val tokens = setOf(account.token, account.appToken).filter { it.isNotEmpty() }.toSet()
+        val tokens = setOf(account.appToken).filter { it.isNotEmpty() }.toSet()
         val validMissions =
             missionList.missions.filter { mission ->
                 !mission.isDailySignin &&
@@ -139,12 +139,7 @@ class TaskBackgroundRunner(
 
     private suspend fun fetchMergedMissions(account: Account): MergedMissions {
         val appToken = account.appToken
-        val pointsToken = account.token
-        val tokens =
-            buildList {
-                if (pointsToken.isNotEmpty()) add(pointsToken)
-                if (appToken.isNotEmpty() && appToken != pointsToken) add(appToken)
-            }
+        val tokens = if (appToken.isNotEmpty()) listOf(appToken) else emptyList()
         val merged = LinkedHashMap<String, MissionInfo>()
         var weekMask = 0
         var dailyAdId = ""
@@ -154,10 +149,10 @@ class TaskBackgroundRunner(
         var totalScore: Int? = null
         var loadedChannels = 0
         for (token in tokens) {
-            val isApp = token == appToken
+            val isApp = true
             val result =
                 try {
-                    api.getMissionList(token, isApp)
+                    api.getMissionList(token)
                 } catch (e: CancellationException) {
                     // 取消信号必须原样抛出：被 runCatching 吞掉会让「停止」变成继续执行到出错
                     throw e
@@ -223,13 +218,12 @@ class TaskBackgroundRunner(
         }
         onProgress?.invoke(TaskProgress(0, SIGNIN_LABEL, 1, 1), prefix)
         val signToken = merged.dailyToken
-        val isApp = signToken == account.appToken
         repeat(RATE_LIMIT_RETRIES) { attempt ->
             val wait = rateLimiter.reserveDelay(signToken, currentTimeMillis())
             if (wait > 0) delay(wait.milliseconds)
             val result =
                 try {
-                    api.signIn(signToken, account.uid, weekDay, merged.dailyAdId, merged.dailyScore, isApp)
+                    api.signIn(signToken, account.uid, weekDay, merged.dailyAdId, merged.dailyScore)
                 } catch (e: CancellationException) {
                     // 用户按下「停止」时抛出的取消必须一路传上去，否则会被当成普通异常吞掉
                     throw e
@@ -263,7 +257,6 @@ class TaskBackgroundRunner(
             return 0
         }
         val execToken = mission.sourceToken
-        val isApp = execToken == account.appToken
         var round = mission.dailyCompleted
         // 本任务实际拿到的分数：过去这里恒返回 0，导致通知里的「积分:N」一直是 0，
         // 只有收尾按累计积分增量核验时才被纠正一次。
@@ -279,7 +272,7 @@ class TaskBackgroundRunner(
             if (wait > 0) delay(wait.milliseconds)
             var result =
                 try {
-                    api.executeMission(execToken, account.uid, mission.adId, mission.score, isApp)
+                    api.executeMission(execToken, account.uid, mission.adId, mission.score)
                 } catch (e: CancellationException) {
                     // 取消要原样抛出：被吞掉会让「停止」变成一句莫名其妙的失败提示
                     throw e
@@ -291,7 +284,7 @@ class TaskBackgroundRunner(
                 delay(RATE_LIMIT_BACKOFF_MS.milliseconds)
                 result =
                     try {
-                        api.executeMission(execToken, account.uid, mission.adId, mission.score, isApp)
+                        api.executeMission(execToken, account.uid, mission.adId, mission.score)
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
@@ -337,19 +330,12 @@ class TaskBackgroundRunner(
     }
 
     private suspend fun pointsOrNull(account: Account): PointsInfo? {
-        val appToken = account.appToken
-        val pointsToken = account.token
-        val tokens =
-            buildList {
-                if (pointsToken.isNotEmpty()) add(pointsToken to false)
-                if (appToken.isNotEmpty() && appToken != pointsToken) add(appToken to true)
-            }
-        if (tokens.isEmpty()) return null
+        val token = account.appToken
+        if (token.isEmpty()) return null
         var failure: Exception? = null
-        for ((token, isApp) in tokens) {
-            repeat(POINTS_QUERY_ATTEMPTS) { attempt ->
+        repeat(POINTS_QUERY_ATTEMPTS) { attempt ->
                 try {
-                    return api.getPointsSummary(token, isApp)
+                    return api.getPointsSummary(token)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: PointsQueryException) {
@@ -360,7 +346,6 @@ class TaskBackgroundRunner(
                     failure = e
                     return null
                 }
-            }
         }
         failure?.let { onLog("积分查询失败：${it.message}") }
         return null

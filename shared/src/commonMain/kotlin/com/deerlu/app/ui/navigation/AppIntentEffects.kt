@@ -203,7 +203,7 @@ fun AppIntentEffects(
     LaunchedEffect(accountAddTokenPrefill) {
         val prefill = accountAddTokenPrefill ?: return@LaunchedEffect
         if (prefill.bg) {
-            viewModel.loginWithCredentials(prefill.appToken, prefill.token)
+            viewModel.loginWithCredentials(prefill.appToken)
         } else {
             clearToRoot()
             mainPagerState.animateToPage(3)

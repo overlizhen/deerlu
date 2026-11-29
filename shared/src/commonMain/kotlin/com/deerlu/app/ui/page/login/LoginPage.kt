@@ -51,7 +51,6 @@ import kotlin.time.Duration.Companion.milliseconds
 @Composable
 fun LoginPage(
     viewModel: AppViewModel,
-    isAlipay: Boolean = false,
     switchAccount: Boolean = false,
     prefillPhone: String? = null,
     onBack: () -> Unit,
@@ -89,7 +88,7 @@ fun LoginPage(
         if (switchAccount) {
             account != initialAccount
         } else {
-            if (isAlipay) account.pointsLoginDone else account.appToken.isNotEmpty()
+            account.appToken.isNotEmpty()
         }
 
     LaunchedEffect(loginDone) {
@@ -133,7 +132,7 @@ fun LoginPage(
         keyboardController?.show()
     }
 
-    val title = if (isAlipay) "积分登录" else "慧生活登录"
+    val title = "慧生活登录"
     val scrollBehavior = MiuixScrollBehavior()
     val blurBackdrop = rememberAppBlurBackdrop(viewModel.state.appBlur)
 
@@ -254,7 +253,7 @@ fun LoginPage(
                 AppButton(
                     modifier = Modifier.width(120.dp),
                     onClick = {
-                        viewModel.sendSmsCode(phone.text, graphCode, isAlipay)
+                        viewModel.sendSmsCode(phone.text, graphCode)
                     },
                     enabled = phone.text.length == 11 && graphCode.isNotBlank() && smsCountdown <= 0,
                 ) {
@@ -273,7 +272,7 @@ fun LoginPage(
 
             AppButton(
                 modifier = Modifier.fillMaxWidth(),
-                onClick = { viewModel.login(phone.text, smsCode, isAlipay) },
+                onClick = { viewModel.login(phone.text, smsCode) },
                 enabled = !isLoading && smsCode.isNotEmpty() && smsSent,
             ) {
                 AppText(text = "立即登录")

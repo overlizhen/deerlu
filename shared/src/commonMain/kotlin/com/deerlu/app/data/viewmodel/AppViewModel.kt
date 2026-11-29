@@ -16,7 +16,6 @@ import com.deerlu.app.TaskScheduler
 import com.deerlu.app.data.api.DevResult
 import com.deerlu.app.data.api.IlifeApi
 import com.deerlu.app.data.api.ScoreDto
-import com.deerlu.app.data.api.TokenPlatform
 import com.deerlu.app.data.api.TokenProbe
 import com.deerlu.app.data.api.int
 import com.deerlu.app.data.api.str
@@ -252,10 +251,10 @@ class AppViewModel : ViewModel() {
 
     private fun handleSessionExpired(expiredToken: String? = null) {
         val account = state.account
-        if (account.token.isEmpty() && account.appToken.isEmpty()) return
-        if (!expiredToken.isNullOrEmpty() && expiredToken != account.token && expiredToken != account.appToken) return
+        if (account.appToken.isEmpty()) return
+        if (!expiredToken.isNullOrEmpty() && expiredToken != account.appToken) return
         viewModelScope.launch {
-            if (state.account.token.isEmpty() && state.account.appToken.isEmpty()) return@launch
+            if (state.account.appToken.isEmpty()) return@launch
             showToast("登录状态失效，请重新登录")
             clearLoginState()
         }
@@ -278,7 +277,6 @@ class AppViewModel : ViewModel() {
                             Account(
                                 phone = storage.getString(StorageKeys.PHONE) ?: "",
                                 isLoggedIn = true,
-                                pointsLoginDone = storage.getBoolean(StorageKeys.POINTS_LOGIN_DONE),
                                 uid = storage.getString(StorageKeys.UID) ?: "",
                                 token = storage.getString(StorageKeys.TOKEN) ?: "",
                                 appToken = storage.getString(StorageKeys.APP_TOKEN) ?: "",
@@ -338,9 +336,7 @@ class AppViewModel : ViewModel() {
             val account = state.account
             storage.saveBoolean(StorageKeys.IS_LOGGED_IN, account.isLoggedIn)
             storage.saveString(StorageKeys.PHONE, account.phone)
-            storage.saveBoolean(StorageKeys.POINTS_LOGIN_DONE, account.pointsLoginDone)
             storage.saveString(StorageKeys.UID, account.uid)
-            storage.saveString(StorageKeys.TOKEN, account.token)
             storage.saveString(StorageKeys.APP_TOKEN, account.appToken)
             storage.saveString(StorageKeys.ACCOUNT_LIST, accountListJson.encodeToString(list))
             storage.saveInt(StorageKeys.CURRENT_ACCOUNT_INDEX, state.currentAccountIndex)
@@ -363,9 +359,7 @@ class AppViewModel : ViewModel() {
             Account(
                 phone = account.phone.ifEmpty { old?.account?.phone ?: "" },
                 isLoggedIn = account.isLoggedIn || old?.account?.isLoggedIn == true,
-                pointsLoginDone = account.pointsLoginDone || old?.account?.pointsLoginDone == true,
                 uid = account.uid.ifEmpty { old?.account?.uid ?: "" },
-                token = account.token.ifEmpty { old?.account?.token ?: "" },
                 appToken = account.appToken.ifEmpty { old?.account?.appToken ?: "" },
             )
         val info =
@@ -472,60 +466,23 @@ class AppViewModel : ViewModel() {
                 guarded(null, { logError("probeToken", it) }) {
                     api.probeToken(input)
                 }
-            if (probe == null || (!probe.appValid && !probe.mainValid)) {
+            if (probe == null || !probe.appValid) {
                 showToast("登录信息无效，未保存")
                 return@launch
             }
             val acc = state.account
-            // 按探测出的渠道纠正槽位：仅渠道明确且填错槽时换槽，目标槽已有值不覆盖；渠道判不出不纠正
-            var target = field
-            var notice = "登录信息已保存"
-            if (probe.platform == TokenPlatform.APP && field != "appToken") {
-                if (acc.appToken.isNotEmpty()) {
-                    showToast("检测为设备登录信息，但设备控制已有登录信息，未保存")
-                    return@launch
-                }
-                target = "appToken"
-                notice = "检测为设备登录信息，已填入设备控制"
-            } else if (probe.platform == TokenPlatform.MAIN && field != "token") {
-                if (acc.token.isNotEmpty()) {
-                    showToast("检测为积分登录信息，但积分任务已有登录信息，未保存")
-                    return@launch
-                }
-                target = "token"
-                notice = "检测为积分登录信息，已填入积分任务"
+            // 统一写入设备控制槽位（appToken）；已存在同槽凭据时不覆盖
+            if (acc.appToken.isNotEmpty()) {
+                showToast("设备控制已有登录信息，未保存")
+                return@launch
             }
-            // 同一账户校验：与另一槽已有凭据比对 uid；任一侧 uid 无法取得时无法确认归属，拒绝保存
-            val otherToken = if (target == "appToken") acc.token else acc.appToken
-            if (otherToken.isNotEmpty()) {
-                val otherUid =
-                    try {
-                        api.getAccountInfo(otherToken, notifyExpiry = false)?.id ?: ""
-                    } catch (e: Exception) {
-                        logError("verifyOtherToken", e)
-                        ""
-                    }
-                if (probe.uid.isEmpty() || otherUid.isEmpty()) {
-                    showToast("无法确认两条登录信息属于同一账户，未保存")
-                    return@launch
-                }
-                if (probe.uid != otherUid) {
-                    showToast("两条登录信息不属于同一账户，未保存")
-                    return@launch
-                }
-            }
-            val updated =
-                when (target) {
-                    "appToken" -> acc.copy(appToken = input, isLoggedIn = true, uid = probe.uid.ifEmpty { acc.uid })
-                    "token" -> acc.copy(token = input, isLoggedIn = true, pointsLoginDone = true, uid = probe.uid.ifEmpty { acc.uid })
-                    else -> return@launch
-                }
+            val updated = acc.copy(appToken = input, isLoggedIn = true, uid = probe.uid.ifEmpty { acc.uid })
             // 凭据变更等于切换身份，先清掉上一个身份残留的数据与冷却计时，再加载
             clearAccountData()
             selectAccount(updated)
             saveAccount()
             reloadAccountData()
-            showToast(notice)
+            showToast("登录信息已保存")
         }
     }
 
@@ -578,59 +535,32 @@ class AppViewModel : ViewModel() {
 
     // 账户凭证登录：按槽位直接填写两条登录信息，设备控制必填、积分任务可选
     // 与验证码登录的区别是跳过短信流程，改由客户端校验凭据有效性后直接入列
-    fun loginWithCredentials(
-        appToken: String,
-        mainToken: String,
-    ) {
+    fun loginWithCredentials(appToken: String) {
         val deviceToken = appToken.trim()
-        val pointsToken = mainToken.trim()
         if (deviceToken.isEmpty()) {
-            showToast("请填写设备控制登录信息")
+            showToast("请填写登录信息")
             return
         }
         viewModelScope.launch {
             isLoading = true
             errorMessage = null
             try {
-                // 设备控制槽位：必须有效
                 val deviceProbe = probeTokenOrNull(deviceToken)
                 if (deviceProbe == null) {
-                    showToast("设备控制登录信息无效，未保存")
+                    showToast("登录信息无效，未保存")
                     return@launch
                 }
-                // 积分任务槽位：填了才校验
-                val pointsProbe = if (pointsToken.isEmpty()) null else probeTokenOrNull(pointsToken)
-                if (pointsToken.isNotEmpty() && pointsProbe == null) {
-                    showToast("积分任务登录信息无效，未保存")
-                    return@launch
-                }
-                // 两条凭据必须属于同一账户，否则会写出一个不存在的混合身份。
-                // deviceProbe 已在前面判空返回，此处只需判 pointsProbe
-                if (pointsProbe != null) {
-                    if (deviceProbe.uid.isEmpty() || pointsProbe.uid.isEmpty()) {
-                        showToast("无法确认两条登录信息属于同一账户，未保存")
-                        return@launch
-                    }
-                    if (deviceProbe.uid != pointsProbe.uid) {
-                        showToast("两条登录信息不属于同一账户，未保存")
-                        return@launch
-                    }
-                }
-                // 填了积分凭据却没拿到账号信息时，uid 只能取设备侧探测结果
-                val uid = deviceProbe.uid.ifEmpty { pointsProbe?.uid ?: "" }
                 clearAccountData()
                 selectAccount(
                     Account(
                         isLoggedIn = true,
-                        pointsLoginDone = pointsProbe != null,
-                        uid = uid,
+                        uid = deviceProbe.uid,
                         appToken = deviceToken,
-                        token = pointsToken,
                     ),
                 )
                 saveAccount()
                 reloadAccountData()
-                showToast(if (pointsProbe != null) "登录成功" else "设备控制登录成功，积分任务未填写")
+                showToast("登录成功")
             } catch (e: Exception) {
                 val msg = "登录失败: ${e.message}"
                 errorMessage = msg
@@ -644,7 +574,7 @@ class AppViewModel : ViewModel() {
     // 探测登录信息，失败或无效统一返回 null，避免调用方重复判空
     private suspend fun probeTokenOrNull(token: String): TokenProbe? =
         guarded(null, { logError("probeToken", it) }) {
-            api.probeToken(token).takeIf { it.appValid || it.mainValid }
+            api.probeToken(token).takeIf { it.appValid }
         }
 
     // 验证码
@@ -684,13 +614,12 @@ class AppViewModel : ViewModel() {
     fun sendSmsCode(
         phone: String,
         graphCode: String,
-        isAlipay: Boolean = false,
     ) {
         viewModelScope.launch {
             isLoading = true
             errorMessage = null
             try {
-                val response = api.sendSmsCode(phone, graphCode, captchaKey, isAlipay)
+                val response = api.sendSmsCode(phone, graphCode, captchaKey)
                 val json = Json { ignoreUnknownKeys = true }
                 val obj = json.parseToJsonElement(response).jsonObject
                 val code = obj.int("code", -1)
@@ -724,13 +653,12 @@ class AppViewModel : ViewModel() {
     fun login(
         phone: String,
         smsCode: String,
-        isAlipay: Boolean,
     ) {
         viewModelScope.launch {
             isLoading = true
             errorMessage = null
             try {
-                val result = api.login(phone, smsCode, isAlipay)
+                val result = api.login(phone, smsCode)
                 if (result.success) {
                     clearAccountData()
                     val prev = state.account
@@ -742,15 +670,12 @@ class AppViewModel : ViewModel() {
                         base.copy(
                             phone = phone,
                             isLoggedIn = true,
-                            pointsLoginDone = if (isAlipay) true else base.pointsLoginDone,
                             uid = result.uid.ifEmpty { base.uid },
-                            token = if (isAlipay) result.token else base.token,
-                            appToken = if (!isAlipay) result.token else base.appToken,
+                            appToken = result.token,
                         ),
                     )
                     device.loadDeviceInfo()
                     loadAccountInfo()
-                    if (isAlipay) loadScoreInfo()
                     wallet.loadSpendingStats()
                     task.loadMissions()
                     resetCaptcha()
@@ -1048,7 +973,7 @@ class AppViewModel : ViewModel() {
         return viewModelScope.launch {
             try {
                 val info = api.getAccountInfo(token)
-                if (state.account.appToken != token && state.account.token != token) return@launch
+                if (state.account.appToken != token) return@launch
                 if (info == null) {
                     handleSessionExpired()
                     return@launch
@@ -1103,7 +1028,7 @@ class AppViewModel : ViewModel() {
         val src = filter.src
         return viewModelScope.launch {
             try {
-                val result = api.getScoreList(token, size = SCORE_PAGE_SIZE, src = src, isApp = token == state.account.appToken)
+                val result = api.getScoreList(token, size = SCORE_PAGE_SIZE, src = src)
                 if (currentToken() != token) return@launch
                 scoreLists = scoreLists + (
                     filter to
@@ -1155,8 +1080,6 @@ class AppViewModel : ViewModel() {
                         page = nextPage,
                         size = SCORE_PAGE_SIZE,
                         src = src,
-                        isApp =
-                            token == state.account.appToken,
                     )
                 if (currentToken() != token) return@launch
                 val latest = scoreLists[filter] ?: return@launch
@@ -1190,7 +1113,7 @@ class AppViewModel : ViewModel() {
         if (token.isEmpty()) return null
         return viewModelScope.launch {
             try {
-                val result = api.getMissionList(token, isApp = token == state.account.appToken)
+                val result = api.getMissionList(token)
                 if (currentToken() != token) return@launch
                 state =
                     state.copy(

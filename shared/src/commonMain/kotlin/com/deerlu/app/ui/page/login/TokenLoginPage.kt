@@ -123,7 +123,7 @@ fun TokenLoginPage(
 
             AppButton(
                 modifier = Modifier.fillMaxWidth(),
-                onClick = { viewModel.loginWithCredentials(deviceToken, pointsToken) },
+                onClick = { viewModel.loginWithCredentials(deviceToken) },
                 enabled = !isLoading && deviceToken.isNotBlank(),
             ) {
                 AppText(text = "立即登录")

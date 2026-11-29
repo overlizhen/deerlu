@@ -21,7 +21,6 @@ data class AccountInfoDto(
 // 依据任务列表 stype 交集判定凭据所属渠道
 enum class TokenPlatform {
     APP, // 设备控制（stype 交集只剩 1）
-    MAIN, // 积分任务（stype 交集只剩 5）
     UNKNOWN,
 }
 

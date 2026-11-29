@@ -60,7 +60,7 @@ import kotlin.time.Duration.Companion.milliseconds
 @Composable
 fun TasksPage(
     viewModel: AppViewModel,
-    onLoginClick: (isAlipay: Boolean) -> Unit = {},
+    onLoginClick: () -> Unit = {},
     bottomPadding: Dp,
 ) {
     val state = viewModel.state
@@ -371,30 +371,6 @@ fun TasksPage(
                             SectionHeader("任务列表")
                             EmptyStateText(isLoggedIn)
                         }
-                    }
-                }
-
-                // 2026-11-05 定稿：两种登录创建不同会话（stype:1 设备会话 / stype:5 任务会话），
-                // 任务列表互补——积分登录确实能解锁任务侧任务（外卖红包/视频20/猜一猜），横幅保留。
-                if (state.account.appToken.isNotEmpty() && !state.account.pointsLoginDone && state.taskLogs.isEmpty()) {
-                    Card(
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .clickable { onLoginClick(true) },
-                        colors =
-                            CardDefaults.defaultColors(
-                                color = MiuixTheme.colorScheme.primaryContainer.copy(alpha = 0.25f),
-                                contentColor = MiuixTheme.colorScheme.onSurface,
-                            ),
-                    ) {
-                        Text(
-                            text = "完成积分登录解锁更多任务。",
-                            style = MiuixTheme.textStyles.body2,
-                            color = MiuixTheme.colorScheme.primary,
-                            fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.padding(16.dp),
-                        )
                     }
                 }
 

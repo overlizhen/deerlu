@@ -89,7 +89,6 @@ internal object ScheduledTaskRunner {
             BuildConfig.API_GATEWAY,
             BuildConfig.SIGN_SALT,
             BuildConfig.API_CID,
-            miniSalt = BuildConfig.MINI_SIGN_SALT,
         )
     }
 }

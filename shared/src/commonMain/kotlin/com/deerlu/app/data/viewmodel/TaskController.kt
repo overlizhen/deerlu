@@ -123,12 +123,12 @@ class TaskController(
      * 这里对 -98 做短退避重试；其他业务码（-99 会话过期等）不重试，直接换下一个 token。
      */
     private suspend fun pointsFor(account: Account): PointsInfo {
-        val tokens = listOf(account.token to false, account.appToken to true).filter { it.first.isNotEmpty() }
+        val token = account.appToken
         var failure: Exception? = null
-        tokenLoop@ for ((token, app) in tokens) {
+        tokenLoop@ for (unused in 0 until 1) {
             for (attempt in 0 until POINTS_QUERY_ATTEMPTS) {
                 try {
-                    val result = api.getPointsSummary(token, app)
+                    val result = api.getPointsSummary(token)
                     check(result.total != null) { "缺少累计积分，无法核验到账" }
                     return result
                 } catch (e: CancellationException) {
@@ -142,20 +142,18 @@ class TaskController(
                 }
             }
         }
-        throw failure ?: IllegalStateException("没有可用的积分查询登录")
+        throw failure ?: IllegalStateException("请先登录后再查询积分")
     }
 
     // 回查累计积分增量，作为本轮实际到账数。核验失败时保留此前已核验值，不吞掉进度。
     private suspend fun verifyPoints(earnings: Earnings): Int {
         val account = getState().account
-        if (account.appToken != earnings.account.appToken || account.token != earnings.account.token) {
+        if (account.appToken != earnings.account.appToken) {
             throw CancellationException("账号已切换")
         }
         try {
             val points = pointsFor(earnings.account)
-            if (getState().account.appToken != earnings.account.appToken ||
-                getState().account.token != earnings.account.token
-            ) {
+            if (getState().account.appToken != earnings.account.appToken) {
                 throw CancellationException("账号已切换")
             }
             val before = earnings.before
@@ -194,16 +192,11 @@ class TaskController(
         val totalScore: Int?,
     )
 
-    // 合并两个登录渠道（appToken 1,1 与 token 1,5）的任务列表，按 adId 去重并记录来源 token
+    // 拉取 App 通道（1,1）的任务列表，按 adId 去重并记录来源 token
     private suspend fun fetchMergedMissions(): MergedMissions {
         val account = getState().account
         val appToken = account.appToken
-        val pointsToken = account.token
-        val tokens =
-            buildList {
-                if (pointsToken.isNotEmpty()) add(pointsToken)
-                if (appToken.isNotEmpty() && appToken != pointsToken) add(appToken)
-            }
+        val tokens = if (appToken.isNotEmpty()) listOf(appToken) else emptyList()
         val merged = LinkedHashMap<String, MissionInfo>()
         var weekMask = 0
         var dailyAdId = ""
@@ -214,14 +207,10 @@ class TaskController(
         var totalScore: Int? = null
         var loadedChannels = 0
         for (tok in tokens) {
-            // token 与通道必须配对：appToken 走 1,1，积分 token 走 1,5。
-            // 上游此前对两个 token 都按 1,1 请求，不仅列表可能取不全，
-            // 更关键的是后面 score-send 会拿错通道签名，服务端判「验签失败」。
-            // 积分 token 与 appToken 相同的场景（只登录了 App 渠道）按 App 通道处理。
-            val isApp = tok == appToken
+            val isApp = true
             val result =
                 try {
-                    api.getMissionList(tok, isApp)
+                    api.getMissionList(tok)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -285,7 +274,7 @@ class TaskController(
 
     fun loadMissions() {
         val account = getState().account
-        if (account.appToken.isEmpty() && account.token.isEmpty()) return
+        if (account.appToken.isEmpty()) return
         val now = currentTimeMillis()
         if (now - lastMissionsLoadTime < LOAD_COOLDOWN_MS) return
         lastMissionsLoadTime = now
@@ -295,11 +284,10 @@ class TaskController(
     // 拉取任务列表与完成状态，成功时更新 missions/weekMask/积分；账号已切换则返回 null
     private suspend fun reloadMissionsAndReturn(): MergedMissions? {
         val startApp = getState().account.appToken
-        val startPoints = getState().account.token
         return try {
             val merged = fetchMergedMissions()
             // 账号已切换/退出登录，丢弃过期结果
-            if (getState().account.appToken != startApp || getState().account.token != startPoints) return null
+            if (getState().account.appToken != startApp) return null
             missions = merged.missions
             setState {
                 it.copy(
@@ -346,7 +334,7 @@ class TaskController(
     // 桌面快捷方式“运行积分任务”：未登录/运行中/已完成时给出提示
     fun runFromShortcut() {
         val account = getState().account
-        if (account.appToken.isEmpty() && account.token.isEmpty()) {
+        if (account.appToken.isEmpty()) {
             onToast("请先登录")
             return
         }
@@ -395,13 +383,12 @@ class TaskController(
         if (!ignoreCompleted && getState().taskCompleted) return false
         val uid = getState().account.uid
         val account = getState().account
-        if ((account.appToken.isEmpty() && account.token.isEmpty()) || uid.isEmpty()) {
-            onError("需要积分登录才能执行任务")
+        if (account.appToken.isEmpty() || uid.isEmpty()) {
+            onError("请先登录后再执行任务")
             return false
         }
         val startApp = account.appToken
-        val startPoints = account.token
-        val isCurrentAccount = { getState().account.appToken == startApp && getState().account.token == startPoints }
+        val isCurrentAccount = { getState().account.appToken == startApp }
         lastMissionsLoadTime = 0L
         onResetScoreCooldown()
         onToast("开始运行积分任务")
@@ -467,7 +454,7 @@ class TaskController(
 
                     gained = runDailySignin(merged, uid, earnings)
 
-                    val accountTokens = setOf(account.token, account.appToken).filter { it.isNotEmpty() }.toSet()
+                    val accountTokens = setOf(account.appToken).filter { it.isNotEmpty() }.toSet()
                     val validMissions =
                         missionList.filter {
                             !it.isDailySignin && it.limit > 0 && it.score > 0 &&
@@ -544,7 +531,7 @@ class TaskController(
         }
         publishMission(SIGNIN_LABEL, 1, 1)
         addTaskLog("每日签到: 执行中...")
-        val signResult = api.signIn(signToken, uid, weekDay, merged.dailyAdId, merged.dailyScore, signToken == earnings.account.appToken)
+        val signResult = api.signIn(signToken, uid, weekDay, merged.dailyAdId, merged.dailyScore)
         if (signResult.success) {
             addTaskLog("每日签到请求成功，正在核验到账")
             return verifyPoints(earnings)
@@ -559,7 +546,6 @@ class TaskController(
                     weekDay,
                     merged.dailyAdId,
                     merged.dailyScore,
-                    signToken == earnings.account.appToken,
                 )
             if (retryResult.success) {
                 addTaskLog("每日签到请求成功，正在核验到账")
@@ -616,11 +602,11 @@ class TaskController(
             publishMission(mission.name, round, maxCount)
             addTaskLog("[${mission.name}] ($round/$maxCount) 执行中...")
             delay(30.seconds)
-            var execResult = api.executeMission(execToken, uid, mission.adId, mission.score, execToken == earnings.account.appToken)
+            var execResult = api.executeMission(execToken, uid, mission.adId, mission.score)
             if (execResult.code == -98) {
                 addTaskLog("[${mission.name}] 请求频繁，等待60秒重试...")
                 delay(60.seconds)
-                execResult = api.executeMission(execToken, uid, mission.adId, mission.score, execToken == earnings.account.appToken)
+                execResult = api.executeMission(execToken, uid, mission.adId, mission.score)
             }
             if (execResult.success) {
                 addTaskLog("[${mission.name}] ($round/$maxCount) 请求成功，正在核验到账")

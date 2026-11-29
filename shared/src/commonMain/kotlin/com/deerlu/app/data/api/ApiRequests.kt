@@ -75,17 +75,12 @@ data class MissionExecRequest(
         fun forChannel(
             adId: String,
             score: Int,
-            isApp: Boolean,
         ): MissionExecRequest =
-            if (isApp) {
-                MissionExecRequest(
-                    adId = adId,
-                    addScore = score,
-                    addScoreType = if (adId == VIDEO_TASK_AD_ID) ADD_SCORE_TYPE_VIDEO else ADD_SCORE_TYPE_MISSION,
-                )
-            } else {
-                MissionExecRequest(adId = adId)
-            }
+            MissionExecRequest(
+                adId = adId,
+                addScore = score,
+                addScoreType = if (adId == VIDEO_TASK_AD_ID) ADD_SCORE_TYPE_VIDEO else ADD_SCORE_TYPE_MISSION,
+            )
     }
 }
 
@@ -105,32 +100,23 @@ data class SignInRequest(
     val adId: String,
     val addScore: Int? = null,
     val addScoreType: Int? = null,
-    val isApp: Boolean = true,
 ) {
     companion object {
         fun forChannel(
             weekDay: Int,
             adId: String,
             score: Int,
-            isApp: Boolean,
         ): SignInRequest =
-            if (isApp) {
-                SignInRequest(weekDay = weekDay, adId = adId, addScore = score, addScoreType = ADD_SCORE_TYPE_SIGN_IN, isApp = true)
-            } else {
-                SignInRequest(weekDay = weekDay, adId = adId, isApp = false)
-            }
+            SignInRequest(weekDay = weekDay, adId = adId, addScore = score, addScoreType = ADD_SCORE_TYPE_SIGN_IN)
     }
 
-    // 手动拼 JSON，保证字段名严格按通道取值
+    // App 通道：字段名 weekday（全小写）+ addScore/addScoreType
     fun toJson(): String {
-        val weekKey = if (isApp) "weekday" else "weekDay"
         val sb = StringBuilder("{")
-        sb.append("\"$weekKey\":").append(weekDay)
+        sb.append("\"weekday\":").append(weekDay)
         sb.append(",\"adId\":\"").append(adId).append('"')
-        if (isApp) {
-            addScore?.let { sb.append(",\"addScore\":").append(it) }
-            addScoreType?.let { sb.append(",\"addScoreType\":").append(it) }
-        }
+        addScore?.let { sb.append(",\"addScore\":").append(it) }
+        addScoreType?.let { sb.append(",\"addScoreType\":").append(it) }
         sb.append('}')
         return sb.toString()
     }

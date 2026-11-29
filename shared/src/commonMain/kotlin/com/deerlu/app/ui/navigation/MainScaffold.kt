@@ -399,7 +399,7 @@ private fun HomePagerPage(
         2 -> {
             TasksPage(
                 viewModel = viewModel,
-                onLoginClick = { isAlipay -> navigate(Page.Login(isAlipay = isAlipay)) },
+                onLoginClick = { navigate(Page.Login()) },
                 bottomPadding = bottomPadding,
             )
         }
@@ -638,7 +638,6 @@ fun MainScaffold(viewModel: AppViewModel) {
                 NavEntry(interceptPredictiveBack, onBack) {
                     LoginPage(
                         viewModel = viewModel,
-                        isAlipay = key.isAlipay,
                         switchAccount = key.switchAccount,
                         prefillPhone = key.prefillPhone,
                         onBack = onBack,

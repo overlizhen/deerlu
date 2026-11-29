@@ -36,12 +36,10 @@ object Signer {
         adId: String,
         token: String,
         uid: String,
-        isApp: Boolean,
         now: Long = currentTimeMillis(),
     ): String {
-        val salt = if (isApp) ApiConfig.salt else ApiConfig.miniSalt
-        require(salt.isNotBlank()) { if (isApp) "SIGN_SALT 未配置" else "MINI_SIGN_SALT 未配置" }
-        return signAt(adId, token, uid, now, salt)
+        require(ApiConfig.salt.isNotBlank()) { "SIGN_SALT 未配置" }
+        return signAt(adId, token, uid, now, ApiConfig.salt)
     }
 
     fun sign(
@@ -49,15 +47,6 @@ object Signer {
         token: String,
         uid: String,
     ): String = signAt(adId, token, uid, currentTimeMillis())
-
-    // 按通道签名：App 通道用 SIGN_SALT，小程序通道用 MINI_SIGN_SALT。
-    // 两者不可互换，混用会被服务端判「验签失败」。
-    fun signForChannel(
-        adId: String,
-        token: String,
-        uid: String,
-        isApp: Boolean,
-    ): String = task(adId, token, uid, isApp, currentTimeMillis())
 
     internal fun signAt(
         adId: String,

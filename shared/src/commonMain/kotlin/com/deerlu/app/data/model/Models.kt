@@ -6,7 +6,7 @@ import kotlinx.serialization.Serializable
 data class Account(
     val phone: String = "",
     val isLoggedIn: Boolean = false,
-    val pointsLoginDone: Boolean = false,
+
     val uid: String = "",
     val token: String = "",
     val appToken: String = "",

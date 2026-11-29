@@ -106,9 +106,7 @@ class IlifeApi(
     ) {
         header("Authorization", token)
         header("ApplicationType", appType)
-        // score-send 等写接口会校验版本号与通道是否配对，只读接口则完全不敏感。
-        // 配对错误会让服务端判「验签失败」，因此统一在头部显式下发。
-        headers["VersionCode"] = if (appType == APP_TYPE_DEVICE) ApiConfig.VERSION_CODE else ApiConfig.MINI_LOGIN_VERSION
+        headers["VersionCode"] = ApiConfig.VERSION_CODE
         attributes.put(requestAuthTokenKey, token)
     }
 
@@ -120,12 +118,9 @@ class IlifeApi(
      *   业务（mission-lst / acc-score / score-send）→ MINI_VERSION = 2.0.178
      * 交叉搭配会被服务端判「验签失败」。App 通道则始终是 VERSION_CODE = 3.1.9。
      */
-    private fun HttpRequestBuilder.scoreHeaders(
-        token: String,
-        isApp: Boolean,
-    ) {
-        apiHeaders(token, if (isApp) APP_TYPE_DEVICE else APP_TYPE_POINTS)
-        headers["VersionCode"] = if (isApp) ApiConfig.VERSION_CODE else ApiConfig.MINI_VERSION
+    private fun HttpRequestBuilder.scoreHeaders(token: String) {
+        apiHeaders(token, APP_TYPE_DEVICE)
+        headers["VersionCode"] = ApiConfig.VERSION_CODE
     }
 
     /*
@@ -208,13 +203,12 @@ class IlifeApi(
         phone: String,
         graphCode: String,
         captchaKey: String,
-        isAlipay: Boolean = false,
     ): String =
         try {
             val response =
                 client.apiPost("acc/login/code") {
-                    header("ApplicationType", if (isAlipay) APP_TYPE_POINTS else APP_TYPE_DEVICE)
-                    header("VersionCode", if (isAlipay) ApiConfig.MINI_LOGIN_VERSION else ApiConfig.VERSION_CODE)
+                    header("ApplicationType", APP_TYPE_DEVICE)
+                    header("VersionCode", ApiConfig.VERSION_CODE)
                     contentType(ContentType.Application.Json)
                     setBody(requestJson.encodeToString(SmsCodeRequest(phone, graphCode, captchaKey)))
                 }
@@ -227,24 +221,13 @@ class IlifeApi(
     suspend fun login(
         phone: String,
         smsCode: String,
-        isAlipay: Boolean,
     ): LoginResult {
         /*
-         * 2026-11-05 实测定稿（PC 直连 + 真实验证码多轮对照 + 官方抓包）：
-         * 登录 body 两个通道相同，都是裸 {"authCode","un"}——不带 cid/openCode
-         * （cid=MI1009 是广告渠道 ID，注入登录 body 会导致会话建立阶段被拒
-         *  「请升级最新版应用」；官方内部 cid 见 secrets.properties 的 API_CID）。
-         *
-         * 区别在于通道头与签名盐，二者决定服务端会话类型（响应 al.stype）：
-         *   设备登录 isAlipay=false → AT 1,1 + VC 3.1.9 + sign(APP 盐)      → stype:1
-         *   积分登录 isAlipay=true  → AT 1,5 + VC 2.0.83 + sign(MINI 盐)    → stype:5
-         * stype:1 与 stype:5 会话的任务列表互补（前者：玩赚/逛一逛/看资讯/视频30/广告10，
-         * 后者：外卖红包/视频20/猜一猜），积分任务的完整列表需要两种 token 合并——
-         * 这就是 fetchMergedMissions 存在的原因。
-         * fork 旧实现的 bug：1,5 登录发了带 cid 的 body 且不带 sign → 一律「请升级最新版应用」。
+         * 登录 body 是裸 {"authCode","un"}——不带 cid/openCode
+         * （cid 是广告渠道 ID，注入登录 body 会导致会话建立阶段被拒「请升级最新版应用」）。
+         * 统一走 App 通道（AT 1,1 + VC 3.1.9 + sign(APP 盐)），会话 stype:1。
          */
-        val salt = if (isAlipay) ApiConfig.miniSalt else ApiConfig.salt
-        val sign = Signer.login(phone, smsCode, salt)
+        val sign = Signer.login(phone, smsCode, ApiConfig.salt)
         val response =
             client.apiPost("acc/login?sign=$sign") {
                 contentType(ContentType.Application.Json)
@@ -253,8 +236,8 @@ class IlifeApi(
                         mapOf("authCode" to JsonPrimitive(smsCode), "un" to JsonPrimitive(phone)),
                     ).toString(),
                 )
-                header("ApplicationType", if (isAlipay) APP_TYPE_POINTS else APP_TYPE_DEVICE)
-                header("VersionCode", if (isAlipay) ApiConfig.MINI_LOGIN_VERSION else ApiConfig.VERSION_CODE)
+                header("ApplicationType", APP_TYPE_DEVICE)
+                header("VersionCode", ApiConfig.VERSION_CODE)
             }
         calibrateAppTime(response)
         val body = json.parseToJsonElement(response.bodyAsText()).jsonObject
@@ -288,58 +271,15 @@ class IlifeApi(
 
     // 探测一条登录信息的有效性，用于手动导入校验；不触发会话失效登出
     suspend fun probeToken(token: String): TokenProbe {
-        var platform = TokenPlatform.UNKNOWN
+        // 统一走 App 通道探测：能取到账号信息即视为有效。
         val appInfo =
             try {
                 getAccountInfo(token, notifyExpiry = false)
             } catch (_: Exception) {
                 null
             }
-                // 积分 token 在设备渠道可能取不到账号信息，换积分渠道再试，保证能拿到 uid 做同账号校验
-                ?: try {
-                    getAccountInfo(token, notifyExpiry = false, appType = APP_TYPE_POINTS)
-                } catch (_: Exception) {
-                    null
-                }
-        val mainValid =
-            try {
-                val response =
-                    client.apiGet("acc/score/mission-lst") {
-                        apiHeaders(token, APP_TYPE_POINTS)
-                        headers["VersionCode"] = ApiConfig.MINI_VERSION
-                    }
-                val body = bodyJson(response, notifyExpiry = false, reportError = false)
-                val ok = body.intOrNull("code") == 0
-                if (ok) platform = missionPlatform(body)
-                ok
-            } catch (_: Exception) {
-                false
-            }
-        return TokenProbe(appValid = appInfo != null, mainValid = mainValid, uid = appInfo?.id ?: "", platform = platform)
-    }
-
-    // 渠道判定：取任务列表 stype 的交集，只剩 {1} 为设备控制、只剩 {5} 为积分任务，
-    // 交集冲突/字段缺失/接口失败均判为无法确定
-    private fun missionPlatform(body: JsonObject): TokenPlatform {
-        val missions = body.obj("data")?.arr("missions")
-        if (missions.isNullOrEmpty()) return TokenPlatform.UNKNOWN
-        var applicable = setOf(1, 5)
-        for (item in missions) {
-            val obj = item as? JsonObject ?: return TokenPlatform.UNKNOWN
-            val stype = obj.arr("stype") ?: return TokenPlatform.UNKNOWN
-            val types =
-                stype
-                    .mapNotNull { (it as? JsonPrimitive)?.content?.toIntOrNull() }
-                    .toSet()
-            if (types.isEmpty() || types.any { it != 1 && it != 5 }) return TokenPlatform.UNKNOWN
-            applicable = applicable.intersect(types)
-            if (applicable.isEmpty()) return TokenPlatform.UNKNOWN
-        }
-        return when (applicable.singleOrNull()) {
-            1 -> TokenPlatform.APP
-            5 -> TokenPlatform.MAIN
-            else -> TokenPlatform.UNKNOWN
-        }
+        val platform = if (appInfo != null) TokenPlatform.APP else TokenPlatform.UNKNOWN
+        return TokenProbe(appValid = appInfo != null, mainValid = false, uid = appInfo?.id ?: "", platform = platform)
     }
 
     // 探测一条登录信息是否已失效
@@ -699,11 +639,8 @@ class IlifeApi(
     // 后续 score-send 签名里的通道与 token 就不匹配，服务端判「验签失败」。
 
     // 积分汇总接口 acc/score/acc-score 的原始 data 对象，供 getMissionList 复用
-    private suspend fun getPointsBody(
-        token: String,
-        isApp: Boolean,
-    ): JsonObject {
-        val response = client.apiGet("acc/score/acc-score") { scoreHeaders(token, isApp) }
+    private suspend fun getPointsBody(token: String): JsonObject {
+        val response = client.apiGet("acc/score/acc-score") { scoreHeaders(token) }
         val body = bodyJson(response, reportError = false)
         val code = body.intOrNull("code")
         if (code != 0) {
@@ -722,21 +659,15 @@ class IlifeApi(
      * 不用客户端自己累计 `gained += score`，而是回查 totalScore 的真实增量，
      * 这样能区分「请求成功但没到账」与「真的到账了」。
      */
-    suspend fun getPointsSummary(
-        token: String,
-        isApp: Boolean,
-    ): PointsInfo {
-        val data = getPointsBody(token, isApp)
+    suspend fun getPointsSummary(token: String): PointsInfo {
+        val data = getPointsBody(token)
         return PointsInfo(data.intOrNull("validScore"), data.intOrNull("totalScore"))
     }
 
-    suspend fun getMissionList(
-        token: String,
-        isApp: Boolean = true,
-    ): MissionListResult {
+    suspend fun getMissionList(token: String): MissionListResult {
         val response =
             client.apiGet("acc/score/mission-lst") {
-                scoreHeaders(token, isApp)
+                scoreHeaders(token)
             }
         val body = bodyJson(response)
         val data = body.obj("data") ?: return MissionListResult(emptyList())
@@ -754,7 +685,7 @@ class IlifeApi(
         val sameResponse = data.obj("accScoreRsp")
         val accScore =
             try {
-                getPointsBody(token, isApp)
+                getPointsBody(token)
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -832,14 +763,12 @@ class IlifeApi(
         uid: String,
         adId: String,
         score: Int,
-        isApp: Boolean,
     ): DevResult =
         postScoreSend(
             token,
             uid,
             adId,
-            requestJson.encodeToString(MissionExecRequest.forChannel(adId, score, isApp)),
-            isApp,
+            requestJson.encodeToString(MissionExecRequest.forChannel(adId, score)),
         )
 
     suspend fun signIn(
@@ -848,14 +777,12 @@ class IlifeApi(
         weekDay: Int,
         adId: String,
         score: Int,
-        isApp: Boolean,
     ): DevResult =
         postScoreSend(
             token,
             uid,
             adId,
-            SignInRequest.forChannel(weekDay, adId, score, isApp).toJson(),
-            isApp,
+            SignInRequest.forChannel(weekDay, adId, score).toJson(),
         )
 
     // 执行任务与签到共用的 score-send 请求
@@ -866,15 +793,14 @@ class IlifeApi(
         uid: String,
         adId: String,
         body: String,
-        isApp: Boolean,
     ): DevResult {
         // 签名用校准后的服务端时间，本地时钟不准会导致时间桶错误
-        val sign = Signer.task(adId, token, uid, isApp, currentTimeMillis() + if (isApp) appTimeOffsetMillis else 0L)
+        val sign = Signer.task(adId, token, uid, currentTimeMillis() + appTimeOffsetMillis)
         val response =
-            client.apiPost("acc/score/score-send?sign=$sign${if (isApp) "&s=1" else ""}") {
+            client.apiPost("acc/score/score-send?sign=$sign&s=1") {
                 contentType(ContentType.Application.Json)
                 setBody(body)
-                scoreHeaders(token, isApp)
+                scoreHeaders(token)
             }
         return parseDevResult(response.bodyAsText(), reportError = false, token = token)
     }
@@ -884,7 +810,6 @@ class IlifeApi(
         page: Int = 0,
         size: Int,
         src: Int? = null,
-        isApp: Boolean = true,
     ): ScoreListResult {
         val response =
             client.apiGet("acc/score/score-lst") {
@@ -892,7 +817,7 @@ class IlifeApi(
                 parameter("size", size.toString())
                 parameter("hasCount", "1")
                 if (src != null) parameter("src", src.toString())
-                apiHeaders(token, if (isApp) APP_TYPE_DEVICE else APP_TYPE_POINTS)
+                apiHeaders(token, APP_TYPE_DEVICE)
             }
         val body = bodyJson(response)
         val data = body.arr("data") ?: return ScoreListResult(emptyList(), 0)

@@ -8,7 +8,6 @@ sealed class Page : NavKey {
     @Serializable data object Home : Page()
 
     @Serializable data class Login(
-        val isAlipay: Boolean = false,
         val switchAccount: Boolean = false,
         /** 从链接进入时预填的手机号（`ilife798://accounts/add/phone/{phone}`）。 */
         val prefillPhone: String? = null,
