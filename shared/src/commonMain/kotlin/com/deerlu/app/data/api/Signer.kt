@@ -5,16 +5,7 @@ import com.deerlu.app.util.md5
 
 object Signer {
     /*
-     * 登录签名：md5("authCode={code}&un={phone}{盐}")。
-     *
-     * 盐按通道/平台取：
-     *   Android 1,1 → SIGN_SALT      Android 1,5 → MINI_SIGN_SALT
-     *   iOS（1,1 与 1,5 同一套）→ IOS_SIGN_SALT（见 MainViewController 注入）
-     *
-     * ⚠ 2026-11-05/06 实测修正：acc/login **会校验 sign**。
-     *   错误短信码时验签层不报错（先校验码），但短信码正确且 sign 缺失/错误时
-     *   1,5 通道返回「请升级最新版应用」、iOS 平台返回「验签失败」；
-     *   换成正确的通道盐后才返回 code:0。
+     * 登录签名：md5("authCode={code}&un={phone}{盐}")。盐取 SIGN_SALT。
      */
     fun login(
         phone: String,
@@ -26,7 +17,7 @@ object Signer {
     }
 
     /*
-     * 任务签名：md5(adId + 时间桶 + token 尾 8 位 + uid 尾 8 位 + 盐)，盐按通道取。
+     * 任务签名：md5(adId + 时间桶 + token 尾 8 位 + uid 尾 8 位 + 盐)，盐取 SIGN_SALT。
      * 时间桶 = 30 * (nowMs / 30000)，即 30 秒粒度。
      *
      * 这是唯一被服务端强制校验的签名（acc/score/score-send）。

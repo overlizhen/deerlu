@@ -60,9 +60,7 @@ object ModifyUserInfoType {
 }
 
 /*
- * score-send 请求体。App 通道（1,1）额外要求 addScore / addScoreType，
- * 小程序通道（1,5）只发 adId（加 type 或 weekday），因此这两项可空，
- * 由调用方按通道决定是否填充——用 null 时序列化会省略该字段。
+ * score-send 请求体（App 通道）。addScore / addScoreType 为 null 时序列化会省略该字段。
  */
 @Serializable
 data class MissionExecRequest(
@@ -85,15 +83,9 @@ data class MissionExecRequest(
 }
 
 /*
- * 签到请求体。
- *
- * ★ 字段名按通道变化（下游 dong-dong6/ilife798 v1.3.15 实测）：
- *   App 通道（1,1）用 "weekday"（全小写）
- *   小程序通道（1,5）用 "weekDay"（驼峰）
- * 写错字段名服务端会静默忽略，表现为「请求成功但不生效」，极难排查。
- *
- * 因此不能用 @SerialName 固定一个名字，改用手动拼 JSON（见 forChannel）。
- * addScore / addScoreType 只有 App 通道才发，小程序通道只发 weekday/adId。
+ * 签到请求体（App 通道，字段名 weekday 全小写）。
+ * 写错字段名服务端会静默忽略，表现为「请求成功但不生效」，极难排查，
+ * 因此用手动拼 JSON（见 toJson）。
  */
 data class SignInRequest(
     val weekDay: Int,

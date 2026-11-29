@@ -30,7 +30,7 @@
 
 ## 🚀 构建
 
-1. 复制 `secrets.properties.example` → `secrets.properties`，填入你自己的网关地址与签名盐（**切勿提交**）。
+1. 复制 `secrets.properties.example` → `secrets.properties`，填入你自己的网关地址等配置项（**切勿提交**）。
 2. 复制 `local.properties.example` → `local.properties`，配置 `sdk.dir` 与签名信息。
 3. 构建：`./gradlew :androidApp:assembleRelease`
 
@@ -49,7 +49,7 @@ docs/         文档与截图
 
 - ilife798 —— 慧生活798 客户端（原作者 Jursin）
 - Night-stars-1/wash —— 胖乖生活（洗衣机）客户端
-- Miuix —— 类 iOS 的 Compose UI 库
+- Miuix —— 由小米开源的 Compose Multiplatform UI 库
 
 ## 📜 许可证
 

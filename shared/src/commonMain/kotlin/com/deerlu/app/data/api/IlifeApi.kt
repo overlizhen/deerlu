@@ -110,14 +110,6 @@ class IlifeApi(
         attributes.put(requestAuthTokenKey, token)
     }
 
-    /*
-     * 积分接口专用请求头：在 apiHeaders 基础上把小程序版本号换成 MINI_VERSION。
-     *
-     * 小程序通道有两个版本号，用途不同：
-     *   登录（acc/login）        → MINI_LOGIN_VERSION = 2.0.83
-     *   业务（mission-lst / acc-score / score-send）→ MINI_VERSION = 2.0.178
-     * 交叉搭配会被服务端判「验签失败」。App 通道则始终是 VERSION_CODE = 3.1.9。
-     */
     private fun HttpRequestBuilder.scoreHeaders(token: String) {
         apiHeaders(token, APP_TYPE_DEVICE)
         headers["VersionCode"] = ApiConfig.VERSION_CODE

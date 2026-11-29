@@ -3,7 +3,6 @@ package com.deerlu.app.data.api
 import com.deerlu.app.util.md5
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
@@ -75,23 +74,15 @@ class SignerTest {
         assertEquals(expected, sign)
     }
 
-    // 通道决定用哪把盐：App 用 SIGN_SALT，小程序用 MINI_SIGN_SALT，两者不可互换。
-    // 这正是 issue #3 的根因所在——通道与盐错配，服务端一律判「验签失败」。
+    // 任务签名：盐取 SIGN_SALT，与 Signer.signAt 一致。
     @Test
-    fun signsWithChannelSpecificSalt() {
+    fun taskSignsWithAppSalt() {
         val appSalt = "app-salt"
-        val miniSalt = "mini-salt"
-        ApiConfig.init("https://example.com", appSalt, "cid", miniSalt)
+        ApiConfig.init("https://example.com", appSalt, "cid")
         val base = 1790266560000L
         val bucket = 30 * (base / 30000)
         val raw = "ad-1" + bucket + "abcdefgh" + "12345678"
-
-        assertEquals(md5(raw + appSalt), Signer.task("ad-1", "token-abcdefgh", "uid-12345678", isApp = true, now = base))
-        assertEquals(md5(raw + miniSalt), Signer.task("ad-1", "token-abcdefgh", "uid-12345678", isApp = false, now = base))
-        assertNotEquals(
-            Signer.task("ad-1", "token-abcdefgh", "uid-12345678", isApp = true, now = base),
-            Signer.task("ad-1", "token-abcdefgh", "uid-12345678", isApp = false, now = base),
-        )
+        assertEquals(md5(raw + appSalt), Signer.task("ad-1", "token-abcdefgh", "uid-12345678", now = base))
     }
 
     // 登录签名：md5("authCode={code}&un={phone}{App 盐}")，盐固定取 SIGN_SALT。
@@ -101,18 +92,5 @@ class SignerTest {
         ApiConfig.init("https://example.com", salt, "cid")
         val expected = md5("authCode=1234&un=13800000000" + salt)
         assertEquals(expected, Signer.login(phone = "13800000000", code = "1234"))
-    }
-
-    // 小程序通道未注入盐时必须 fail-fast（采信下游的 require 校验），
-    // 不得静默回落到空盐或 App 通道的盐
-    @Test
-    fun miniChannelDoesNotBorrowAppSalt() {
-        ApiConfig.init("https://example.com", salt, "cid")
-        assertEquals("", ApiConfig.miniSalt)
-        val exception =
-            assertFailsWith<IllegalArgumentException> {
-                Signer.task("ad-1", "token-abcdefgh", "uid-12345678", isApp = false)
-            }
-        assertEquals("MINI_SIGN_SALT 未配置", exception.message)
     }
 }

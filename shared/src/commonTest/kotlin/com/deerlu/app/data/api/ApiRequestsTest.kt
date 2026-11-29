@@ -22,10 +22,10 @@ class ApiRequestsTest {
         )
     }
 
-    // 小程序通道不加 addScore/addScoreType，且 null 字段不进请求体（explicitNulls = false）
+    // 裸构造（不带 addScore/addScoreType）时 null 字段不进请求体（explicitNulls = false）
     @Test
     fun missionExecNonAppOmitsAddFields() {
-        val request = MissionExecRequest.forChannel("ad1", 30, isApp = false)
+        val request = MissionExecRequest(adId = "ad1")
         assertEquals(
             """{"adId":"ad1","type":101}""",
             json.encodeToString(MissionExecRequest.serializer(), request),
