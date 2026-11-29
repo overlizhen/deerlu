@@ -9,7 +9,6 @@ class SigningInterceptor : Interceptor {
 
     override fun intercept(chain: Interceptor.Chain): Response {
         val request = chain.request()
-        Log.i(TAG, "intercept: $request")
         val path = request.url().encodedPath()
         val channel = "android_app"
         val timestamp = System.currentTimeMillis().toString()
@@ -25,7 +24,6 @@ class SigningInterceptor : Interceptor {
             .addHeader("sign", sign)
             .build()
 
-        Log.i(TAG,"signedRequest: $signedRequest")
 
         return chain.proceed(signedRequest)
     }

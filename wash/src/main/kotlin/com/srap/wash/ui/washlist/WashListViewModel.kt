@@ -92,7 +92,7 @@ class WashListViewModel(
                                     if (goods.order == null) return@forEach
                                     val orderId = goods.order.orderNo
                                     val orderDetail = getOrderDetail(orderId)
-                                    Log.i("TAG", "fetchWashList: $orderDetail")
+                                    if (com.srap.wash.BuildConfig.DEBUG) Log.i("TAG", "fetchWashList: $orderDetail")
                                     if (orderDetail?.completeTime != null) {
                                         messageData[orderDetail.lineItems.first().goodsId] = TimeData(
                                             timeStamp = TimeUtil.getTimeDifferenceWithCurrent(orderDetail.completeTime),

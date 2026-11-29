@@ -54,3 +54,4 @@ AGENTS.md
 /*.log
 /convert*.py
 /convert_*.py
+.github/workflows/

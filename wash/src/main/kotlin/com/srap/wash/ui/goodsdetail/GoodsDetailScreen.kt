@@ -106,7 +106,7 @@ fun pay(activity: Activity?, payModel: PayViewModel, orgId: Int, goodsId: Int, s
         )
     )
     val handler = Handler(Looper.getMainLooper()) { msg ->
-        Log.i("Pay", "pay: ${msg.what} ${msg.obj}")
+        if (com.srap.wash.BuildConfig.DEBUG) Log.i("Pay", "pay: ${msg.what} ${msg.obj}")
         if (msg.what == 1) {
             val gson = Gson()
             val payResult = gson.fromJson(gson.toJson(msg.obj), PayResult::class.java)

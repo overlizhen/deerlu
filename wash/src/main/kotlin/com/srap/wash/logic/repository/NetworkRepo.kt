@@ -147,7 +147,7 @@ class NetworkRepo constructor(
     private fun <T> flowList(block: suspend () -> BaseListResponse<T>) = flow {
         val result = try {
             val response = block()
-            Log.i(tag, "flowList: $response")
+            if (com.srap.wash.BuildConfig.DEBUG) Log.i(tag, "flowList: $response")
             if (response.code != Code.SUCCESS) {
                 LoadingState.Error(response.msg)
             } else if (response.data != null) {

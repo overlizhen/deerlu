@@ -28,7 +28,7 @@ class ElectricityViewModel(
             networkRepo?.getReserve()
                 ?.collect { result ->
                     data = result.getOrNull()
-                    Log.i("TAG", "fetchWashList: ${result.isFailure} $data")
+                    if (com.srap.wash.BuildConfig.DEBUG) Log.i("TAG", "fetchWashList: ${result.isFailure} $data")
                 }
         }
     }

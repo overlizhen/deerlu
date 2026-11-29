@@ -33,6 +33,7 @@ class MainActivity : ComponentActivity() {
             clientId = BuildConfig.API_CID,
         )
         ApiConfig.debugLogging = BuildConfig.DEBUG
+        DebugLog.enabled = BuildConfig.DEBUG
 
         handleIntent(intent)
 
