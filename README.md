@@ -1,4 +1,8 @@
-# <img src="docs/screenshots/icon-round.png" width="44" height="44" alt="icon" align="absmiddle" /> 庐小鹿 DeerLu
+<p align="center">
+  <img src="docs/screenshots/icon-round.png" width="140" height="140" alt="庐小鹿 DeerLu" />
+</p>
+
+<h1 align="center">庐小鹿 DeerLu</h1>
 
 一个干净、清爽的 **智能洗衣 + 热水器** 一站式客户端，把「慧生活798」与「胖乖生活」两个上游服务收进同一个 App。
 
