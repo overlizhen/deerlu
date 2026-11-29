@@ -54,11 +54,6 @@ wash/         胖乖生活（洗衣机）模块
 docs/         文档与截图
 ```
 
-## 👥 Contributors
-
-- **overlizhen** —— 项目作者 / 主要开发者
-- **DeepSeek Harness** —— AI 编程助手，参与本项目的开发与重构
-
 ## 🙏 致谢
 
 - [ilife798](https://github.com/ilife798/ilife798) —— 慧生活798 客户端（原作者 Jursin）
