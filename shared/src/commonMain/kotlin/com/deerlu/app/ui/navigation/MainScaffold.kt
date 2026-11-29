@@ -621,8 +621,9 @@ fun MainScaffold(viewModel: AppViewModel) {
                             Box(modifier = Modifier.align(Alignment.BottomCenter)) {
                                 NavBarContent(
                                     floatingNav = floatingNav,
-                                    // 扫码页是相机画面（Surface/Texture 无法被模糊捕获），底栏不做背景模糊，避免出现灰色块/画面割裂
-                                    navBarBackdrop = if (mainPagerState.selectedPage == SCAN_PAGE) null else navBarBackdrop,
+                                    // 扫码页的相机只是中部一小块(取景卡)，底栏背后是纯 surface 背景，
+                                    // 模糊采样的是底栏那块区域，不会采到相机 Surface，所以底栏始终保留毛玻璃。
+                                    navBarBackdrop = navBarBackdrop,
                                     // 用「目标页」而不是 currentPage：程序化跳页时 currentPage 会逐页跳变，
                                     // 镜头会被这串中间值拽着逐格弹，表现就是「跨过扫码键就跳」
                                     pagerState = pagerState,

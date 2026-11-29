@@ -1,8 +1,15 @@
-# 庐小鹿 DeerLu
+# <img src="docs/screenshots/icon.png" width="40" height="40" alt="icon" align="absmiddle" /> 庐小鹿 DeerLu
 
 一个干净、清爽的 **智能洗衣 + 热水器** 一站式客户端，把「慧生活798」与「胖乖生活」两个上游服务收进同一个 App。
 
 > 本项目在 ilife798（慧生活798，作者 Jursin）与 Night-stars-1/wash（胖乖生活）两个上游项目的基础上合并、改造而来，**作者：Lizhen**。上游代码版权归各自作者所有，本项目仅做整合与界面重做。
+
+<p align="center">
+  <img src="docs/screenshots/1.jpg" width="19%" alt="首页" />
+  <img src="docs/screenshots/2.jpg" width="19%" alt="扫码" />
+  <img src="docs/screenshots/3.jpg" width="19%" alt="热水任务" />
+  <img src="docs/screenshots/4.jpg" width="19%" alt="我的" />
+</p>
 
 ---
 
