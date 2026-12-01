@@ -54,8 +54,8 @@ android {
         applicationId = "com.deerlu.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 28
-        versionName = "1.14.514"
+        versionCode = 30
+        versionName = "1.14.516"
 
         buildConfigField("String", "API_GATEWAY", "\"${resolveBuildSecret("API_GATEWAY", "API_GATEWAY")}\"")
         buildConfigField("String", "SIGN_SALT", "\"${resolveBuildSecret("SIGN_SALT", "SIGN_SALT")}\"")

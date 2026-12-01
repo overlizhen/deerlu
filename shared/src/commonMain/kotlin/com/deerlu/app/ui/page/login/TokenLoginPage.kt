@@ -33,20 +33,15 @@ import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 /**
  * 账户凭证登录页。用户直接粘贴已有登录信息，跳过短信验证码流程。
  *
- * 两个输入框对应 [com.deerlu.app.data.model.Account] 的两个独立凭据槽位：
- * 设备控制（appToken，必填）与积分任务（token，可选）。提交后由 ViewModel
- * 校验有效性并确认两条凭据属于同一账户。
+ * 只保留单一设备控制凭据（appToken）。提交后由 ViewModel 校验有效性并保存。
  */
 @Composable
 fun TokenLoginPage(
     viewModel: AppViewModel,
     initialAppToken: String = "",
-    initialToken: String = "",
     onBack: () -> Unit,
 ) {
-    // 链接可以只带其中一个凭据，另一槽由用户自己补
     var deviceToken by remember { mutableStateOf(initialAppToken) }
-    var pointsToken by remember { mutableStateOf(initialToken) }
     val isLoading = viewModel.isLoading
     val errorMessage = viewModel.errorMessage
     val dynamicColor = viewModel.state.dynamicColor
@@ -96,13 +91,7 @@ fun TokenLoginPage(
                     AppTextField(
                         value = deviceToken,
                         onValueChange = { deviceToken = it },
-                        label = "设备控制（必填）",
-                    )
-                    Spacer(modifier = Modifier.height(16.dp))
-                    AppTextField(
-                        value = pointsToken,
-                        onValueChange = { pointsToken = it },
-                        label = "积分任务（可选）",
+                        label = "登录信息（必填）",
                     )
                 }
             }

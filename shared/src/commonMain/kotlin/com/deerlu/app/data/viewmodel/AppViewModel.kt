@@ -13,6 +13,7 @@ import com.deerlu.app.RunNotifications
 import com.deerlu.app.StorageKeys
 import com.deerlu.app.TaskRunBridge
 import com.deerlu.app.TaskScheduler
+import com.deerlu.app.fusion.WashFusion
 import com.deerlu.app.data.api.DevResult
 import com.deerlu.app.data.api.IlifeApi
 import com.deerlu.app.data.api.ScoreDto
@@ -260,6 +261,76 @@ class AppViewModel : ViewModel() {
         }
     }
 
+    // 主动向服务端校验当前登录态是否仍然有效。被挤下线时本地缓存 token 不会自动清空，
+    // 界面因此会误显示为已登录；这里用 isTokenExpired 明确区分：true=确实失效（清登录态），
+    // false/null=有效或网络异常（保持本地缓存，避免误踢）。
+    fun verifySessionValidity() {
+        val token = currentToken()
+        if (token.isEmpty()) return
+        viewModelScope.launch {
+            val expired =
+                try {
+                    withContext(Dispatchers.Default) { api.isTokenExpired(token) }
+                } catch (e: Exception) {
+                    logError("verifySessionValidity", e)
+                    null
+                }
+            if (expired == true && state.account.appToken == token) {
+                handleSessionExpired(token)
+            }
+        }
+        verifyWashSession()
+    }
+
+    // 校验「胖乖生活」(洗衣机) 登录态是否仍有效：被挤下线时本地 token 不会自动清，
+    // 「我的」页会一直显示已登录。verifyLogin 明确返回 false(服务端 NOT_LOGIN) 才清本地 token；
+    // null(网络失败)保持不动。清除后通过 accountStateVersion 通知界面刷新。
+    fun verifyWashSession() {
+        if (!runCatching { WashFusion.isLoggedIn() }.getOrDefault(false)) return
+        viewModelScope.launch {
+            val valid =
+                try {
+                    withContext(Dispatchers.Default) { WashFusion.verifyLogin() }
+                } catch (e: Exception) {
+                    logError("verifyWashSession", e)
+                    null
+                }
+            if (valid == false) {
+                runCatching { WashFusion.logout() }
+                com.deerlu.app.ui.page.me.NeedRefreshKey.bump()
+            }
+        }
+    }
+
+    // 同步「本人正在运行的洗衣机」常驻通知倒计时：查到运行中订单就挂通知，没有就撤掉。
+    // 在启动、回前台时调用，保证不用进洗衣机页也能在通知栏看到剩余时间。
+    fun syncWasherCountdown() {
+        if (!runCatching { WashFusion.isLoggedIn() }.getOrDefault(false)) {
+            com.deerlu.app.WasherCountdown.stop()
+            return
+        }
+        viewModelScope.launch {
+            val active =
+                try {
+                    withContext(Dispatchers.Default) { WashFusion.activeWasher() }
+                } catch (e: Exception) {
+                    logError("syncWasherCountdown", e)
+                    null
+                }
+            if (active != null && active.remainSeconds > 0) {
+                com.deerlu.app.WasherCountdown.start(
+                    machineName = active.machineName,
+                    functionName = active.functionName,
+                    remainSeconds = active.remainSeconds,
+                    totalSeconds = active.totalSeconds,
+                    goodsId = 0,
+                )
+            } else {
+                com.deerlu.app.WasherCountdown.stop()
+            }
+        }
+    }
+
     private fun loadSavedAccount() {
         try {
             val storage = AppStorage.instance
@@ -316,7 +387,18 @@ class AppViewModel : ViewModel() {
                     loadAccountInfo()
                     loadScoreInfo()
                 } else {
-                    handleSessionExpired()
+                    // 接口返回结构合法但无账号数据：再用 isTokenExpired 复核，
+                    // 只有明确失效(true)才清登录态，网络异常(null)保持不动。
+                    val expired =
+                        try {
+                            withContext(Dispatchers.Default) { api.isTokenExpired(token) }
+                        } catch (e: Exception) {
+                            logError("checkLoginStatus.isTokenExpired", e)
+                            null
+                        }
+                    if (expired == true && state.account.appToken == token) {
+                        handleSessionExpired(token)
+                    }
                 }
             } catch (e: Exception) {
                 logError("checkLoginStatus", e)

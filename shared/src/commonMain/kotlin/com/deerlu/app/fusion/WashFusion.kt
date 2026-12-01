@@ -25,6 +25,17 @@ data class WashAccount(
     val avatar: String = "",
 )
 
+/** 正在运行的洗衣机（本人订单，orderStatus==2）：用于常驻通知倒计时。 */
+data class ActiveWasher(
+    val orderNo: String,
+    val machineName: String,
+    val functionName: String,
+    /** 剩余秒数（<=0 表示已结束/无法计算）。 */
+    val remainSeconds: Long,
+    /** 总时长秒数（进度条用）。 */
+    val totalSeconds: Long,
+)
+
 /** 胖乖订单摘要（宿主「胖乖账单」页展示用）。 */
 data class WashOrder(
     val id: String,
@@ -72,8 +83,14 @@ expect object WashFusion {
     /** 拉取单笔胖乖订单详情；失败返回 null。 */
     suspend fun orderDetail(orderId: String): WashOrder?
 
+    /** 查询本人当前正在运行的洗衣机订单（orderStatus==2）。无则返回 null。 */
+    suspend fun activeWasher(): ActiveWasher?
+
     /** 当前登录账户信息（手机号/余额等）。未登录或异常返回 null。 */
     suspend fun accountInfo(): WashAccount?
+
+    /** 校验本地登录态在服务端是否仍有效：true=有效，false=明确失效，null=网络失败未知。 */
+    suspend fun verifyLogin(): Boolean?
 
     /** 退出胖乖生活登录（清除本地登录态）。 */
     fun logout()

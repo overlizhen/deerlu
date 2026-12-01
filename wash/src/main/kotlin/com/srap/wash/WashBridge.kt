@@ -218,6 +218,20 @@ object WashBridge {
         runCatching { com.srap.wash.utils.StorageUtil.Token = "" }
     }
 
+    /**
+     * 校验本地 Token 在服务端是否仍有效。
+     * true=有效；false=服务端明确未登录/失效（NOT_LOGIN，应清除本地登录态）；null=网络失败等不确定情况（保持不动）。
+     */
+    suspend fun verifyLogin(): Boolean? =
+        runCatching {
+            val resp = myApplication.networkRepo.isLoginStatus()
+            when (resp.code) {
+                com.srap.wash.logic.state.Code.SUCCESS -> true
+                com.srap.wash.logic.state.Code.NOT_LOGIN -> false
+                else -> null
+            }
+        }.getOrNull()
+
     /** 发送短信验证码。成功返回 Result.success(Unit)，失败携带错误信息。 */
     suspend fun sendSmsCode(phone: String): Result<Unit> =
         runCatching {

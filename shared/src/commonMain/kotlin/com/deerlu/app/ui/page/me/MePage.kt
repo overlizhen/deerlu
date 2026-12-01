@@ -137,8 +137,17 @@ private fun AccountSection(
                 washAccount = fresh
                 saveCachedWashAccount(fresh)
             } else {
-                // 网络失败(如掉网)时回退到缓存，避免卡片空白
-                washAccount = washAccount ?: loadCachedWashAccount()
+                // 拉不到账号信息：可能是掉网，也可能是被挤下线(token 失效)。
+                // 用 verifyLogin 区分——服务端明确失效才清本地登录态；网络失败(null)回退缓存。
+                val valid = WashFusion.verifyLogin()
+                if (valid == false) {
+                    WashFusion.logout()
+                    washLoggedIn = false
+                    washAccount = null
+                } else {
+                    // 网络失败(如掉网)时回退到缓存，避免卡片空白
+                    washAccount = washAccount ?: loadCachedWashAccount()
+                }
             }
         } else {
             washAccount = null

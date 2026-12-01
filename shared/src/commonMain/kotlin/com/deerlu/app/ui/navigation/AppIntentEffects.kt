@@ -207,7 +207,7 @@ fun AppIntentEffects(
         } else {
             clearToRoot()
             mainPagerState.animateToPage(3)
-            navigate(Page.TokenLogin(initialAppToken = prefill.appToken, initialToken = prefill.token))
+            navigate(Page.TokenLogin(initialAppToken = prefill.appToken))
         }
         AppRequests.accountAddToken.consume()
     }

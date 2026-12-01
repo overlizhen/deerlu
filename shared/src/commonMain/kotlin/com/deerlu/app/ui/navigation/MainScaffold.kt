@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
+import com.deerlu.app.AppLifecycle
 import com.deerlu.app.data.viewmodel.AppViewModel
 import com.deerlu.app.fusion.WashAccount
 import com.deerlu.app.fusion.WashFusion
@@ -508,6 +509,14 @@ fun MainScaffold(viewModel: AppViewModel) {
         navigate(Page.DeviceDetail(scannedDeviceId))
     }
 
+    // 主动校验登录态：启动后一次 + 每次回到前台一次，避免被挤下线后仍因本地缓存显示已登录。
+    LaunchedEffect(Unit) { viewModel.verifySessionValidity() }
+    LaunchedEffect(AppLifecycle.resumeCount) { viewModel.verifySessionValidity() }
+    LaunchedEffect(Unit) { viewModel.verifyWashSession() }
+    LaunchedEffect(AppLifecycle.resumeCount) { viewModel.verifyWashSession() }
+    LaunchedEffect(Unit) { viewModel.syncWasherCountdown() }
+    LaunchedEffect(AppLifecycle.resumeCount) { viewModel.syncWasherCountdown() }
+
     // 平台 Intent/快捷方式/通知触发的导航与操作
     AppIntentEffects(
         viewModel = viewModel,
@@ -672,7 +681,6 @@ fun MainScaffold(viewModel: AppViewModel) {
                     TokenLoginPage(
                         viewModel = viewModel,
                         initialAppToken = key.initialAppToken,
-                        initialToken = key.initialToken,
                         onBack = onBack,
                     )
                 }

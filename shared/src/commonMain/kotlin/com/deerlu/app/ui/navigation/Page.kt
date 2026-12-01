@@ -22,7 +22,6 @@ sealed class Page : NavKey {
     /** 账户凭证登录页，直接填写设备控制与积分任务的登录信息。 */
     @Serializable data class TokenLogin(
         val initialAppToken: String = "",
-        val initialToken: String = "",
     ) : Page()
 
     /** 我的卡包：云卡绑定、挂失与激活。 */

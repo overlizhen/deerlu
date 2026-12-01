@@ -97,6 +97,31 @@ actual object WashFusion {
             }.getOrNull()
         }
 
+
+    actual suspend fun activeWasher(): ActiveWasher? =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                if (!WashBridge.isLoggedIn()) return@runCatching null
+                val (orders, _) = WashBridge.orders(1, 20)
+                // 取第一笔「已支付、运行中」的订单
+                val running = orders.firstOrNull { it.orderStatus == 2 } ?: return@runCatching null
+                val detail = WashBridge.orderDetail(running.orderNo) ?: return@runCatching null
+                val complete = detail.completeTime ?: return@runCatching null
+                val fmt = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.CHINA)
+                val completeMs = runCatching { fmt.parse(complete)?.time }.getOrNull() ?: return@runCatching null
+                val createMs = runCatching { fmt.parse(detail.createTime)?.time }.getOrNull() ?: completeMs
+                val remain = (completeMs - System.currentTimeMillis()) / 1000
+                val total = ((completeMs - createMs) / 1000).coerceAtLeast(1)
+                ActiveWasher(
+                    orderNo = running.orderNo,
+                    machineName = detail.machineName.ifEmpty { running.machineName },
+                    functionName = detail.machineFunctionName.ifEmpty { running.machineFunctionName },
+                    remainSeconds = remain,
+                    totalSeconds = total,
+                )
+            }.getOrNull()
+        }
+
     actual suspend fun accountInfo(): WashAccount? =
         withContext(Dispatchers.IO) {
             runCatching {
@@ -105,6 +130,9 @@ actual object WashFusion {
                 }
             }.getOrNull()
         }
+
+    actual suspend fun verifyLogin(): Boolean? =
+        withContext(Dispatchers.IO) { runCatching { WashBridge.verifyLogin() }.getOrNull() }
 
     actual fun logout() {
         runCatching { WashBridge.logout() }
