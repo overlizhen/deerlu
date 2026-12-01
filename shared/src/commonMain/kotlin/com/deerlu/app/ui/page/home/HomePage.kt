@@ -104,7 +104,7 @@ fun HomePage(
                         onDeviceClick = onDeviceClick,
                     )
 
-                    WashSection(onWashGoodsClick = onWashGoodsClick)
+                    WashSection(viewModel = viewModel, onWashGoodsClick = onWashGoodsClick)
                 }
             }
         }
@@ -261,11 +261,13 @@ private fun HotWaterSection(
             else ->
                 devices.forEachIndexed { index, device ->
                     if (index > 0) RowDivider()
+                    val name = device.name.ifEmpty { device.id }
                     val alias = viewModel.deviceAlias(device.id)
+                    val note = viewModel.deviceNote(device.id)
                     DeviceRow(
                         dtype = device.dtype,
-                        title = alias.ifEmpty { device.name.ifEmpty { device.id } },
-                        subtitle = if (device.name.isNotEmpty() && device.name != alias) device.name else "",
+                        title = alias.ifEmpty { name },
+                        subtitle = note.ifEmpty { if (alias.isNotEmpty() && alias != name) name else device.enterpriseName },
                         status = deviceDisplayStatus(device.deviceStatus, device.geneStatus, device.dtype),
                         onClick = { onDeviceClick(device.id) },
                     )
@@ -275,7 +277,7 @@ private fun HotWaterSection(
 }
 
 @Composable
-private fun WashSection(onWashGoodsClick: (Int) -> Unit) {
+private fun WashSection(viewModel: AppViewModel, onWashGoodsClick: (Int) -> Unit) {
     var loggedIn by remember { mutableStateOf(false) }
     var machines by remember { mutableStateOf<List<WashMachine>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
@@ -301,10 +303,14 @@ private fun WashSection(onWashGoodsClick: (Int) -> Unit) {
             else ->
                 machines.forEachIndexed { index, machine ->
                     if (index > 0) RowDivider()
+                    val washKey = "wash_goods_" + machine.goodsId
+                    val name = machine.name.ifEmpty { "洗衣机" }
+                    val alias = viewModel.deviceAlias(washKey)
+                    val note = viewModel.deviceNote(washKey)
                     DeviceRow(
                         dtype = 10,
-                        title = machine.name.ifEmpty { "洗衣机" },
-                        subtitle = machine.orgName.orEmpty(),
+                        title = alias.ifEmpty { name },
+                        subtitle = note.ifEmpty { if (alias.isNotEmpty() && alias != name) name else machine.orgName.orEmpty() },
                         status = if (machine.isIdle) DeviceDisplayStatus.Online else DeviceDisplayStatus.Running,
                         onClick = { onWashGoodsClick(machine.goodsId) },
                     )

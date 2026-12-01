@@ -31,6 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.deerlu.app.copyToClipboard
 import com.deerlu.app.data.model.DeviceOption
 import com.deerlu.app.data.model.DeviceSubState
@@ -65,6 +66,7 @@ import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.extended.Phone
 import top.yukonga.miuix.kmp.icon.extended.Favorites
 import top.yukonga.miuix.kmp.icon.extended.FavoritesFill
 import top.yukonga.miuix.kmp.icon.extended.GridView
@@ -552,23 +554,21 @@ private fun DeviceInfoCard(
                 }
                 Spacer(modifier = Modifier.width(14.dp))
                 Column(modifier = Modifier.weight(1f)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = name,
-                            style = MiuixTheme.textStyles.title3,
-                            color = cs.onSurface,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false).clickable(onClick = onAliasClick),
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        StatusPill(deviceDisplayStatus(deviceStatus, geneStatus, dtype))
-                    }
-                    if (name != rawName && rawName.isNotEmpty()) {
+                    Text(
+                        text = name,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = cs.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.clickable(onClick = onAliasClick),
+                    )
+                    val heroSubtitle = enterpriseName.ifEmpty { if (name != rawName) rawName else "" }
+                    if (heroSubtitle.isNotEmpty()) {
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
-                            text = rawName,
-                            style = MiuixTheme.textStyles.body2,
+                            text = heroSubtitle,
+                            fontSize = 13.sp,
                             color = cs.onSurfaceVariantSummary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -577,50 +577,69 @@ private fun DeviceInfoCard(
                 }
             }
             Spacer(modifier = Modifier.height(12.dp))
+            val displayStatus = deviceDisplayStatus(deviceStatus, geneStatus, dtype)
+            val isUsable = displayStatus == com.deerlu.app.data.model.DeviceDisplayStatus.Online
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(8.dp).clip(CircleShape).background(StatusOnlineCyan))
+                Box(
+                    Modifier.size(8.dp).clip(CircleShape)
+                        .background(if (isUsable) Color(0xFF2ECC71) else Color(0xFFFF9800)),
+                )
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
-                    text = deviceDisplayStatus(deviceStatus, geneStatus, dtype).label,
-                    style = MiuixTheme.textStyles.body2,
+                    text = if (isUsable) "设备在线 · 可立即使用" else "设备使用中 · 暂不可用",
+                    fontSize = 12.sp,
                     color = cs.onSurfaceVariantSummary,
                 )
                 Spacer(modifier = Modifier.weight(1f))
                 Text(
                     text = "编号 $deviceId",
-                    style = MiuixTheme.textStyles.body2,
+                    fontSize = 12.sp,
                     color = cs.onSurfaceVariantSummary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.clickable { copyToClipboard(deviceId, "已复制设备编号") },
                 )
             }
-            if (enterpriseName.isNotEmpty() || contactPhone.isNotEmpty()) {
-                Spacer(modifier = Modifier.height(10.dp))
+            if (contactPhone.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(12.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = MiuixIcons.Phone,
+                        contentDescription = null,
+                        tint = accent,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "客服 $contactPhone",
+                        fontSize = 13.sp,
+                        color = cs.onSurfaceVariantSummary,
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.height(12.dp))
+            // 别名 / 备注 可编辑入口（字号/间距对齐洗衣机详情）
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(text = "别名", fontSize = 13.sp, color = cs.onSurfaceVariantSummary)
+                Spacer(modifier = Modifier.weight(1f))
                 Text(
-                    text =
-                        listOfNotNull(
-                            enterpriseName.takeIf { it.isNotEmpty() },
-                            contactPhone.takeIf { it.isNotEmpty() }?.let { "客服 $it" },
-                        ).joinToString(" · "),
-                    style = MiuixTheme.textStyles.body2,
-                    color = cs.onSurfaceVariantSummary,
+                    text = alias.ifBlank { "添加别名" },
+                    fontSize = 13.sp,
+                    color = if (alias.isBlank()) cs.onSurfaceVariantSummary else cs.onSurface,
+                    modifier = Modifier.padding(horizontal = 4.dp).clickable { onAliasClick() },
                 )
             }
-            Spacer(modifier = Modifier.height(6.dp))
-            // 别名 / 备注 可编辑入口
-            InfoRow(
-                label = "别名",
-                value = alias,
-                onValueClick = onAliasClick,
-                placeholder = "添加别名",
-            )
-            InfoRow(
-                label = "备注",
-                value = note,
-                onValueClick = onNoteClick,
-                placeholder = "添加备注",
-            )
+            Spacer(modifier = Modifier.height(10.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(text = "备注", fontSize = 13.sp, color = cs.onSurfaceVariantSummary)
+                Spacer(modifier = Modifier.weight(1f))
+                Text(
+                    text = note.ifBlank { "添加备注" },
+                    fontSize = 13.sp,
+                    color = if (note.isBlank()) cs.onSurfaceVariantSummary else cs.onSurface,
+                    modifier = Modifier.padding(horizontal = 4.dp).clickable { onNoteClick() },
+                )
+            }
         }
     }
 }

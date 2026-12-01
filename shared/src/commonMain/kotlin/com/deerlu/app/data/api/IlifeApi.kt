@@ -411,6 +411,7 @@ class IlifeApi(
                     geneStatus = geneStatus,
                     dtype = dtype,
                     deviceStatus = obj.int("status", 1),
+                    enterpriseName = obj.obj("ep")?.str("name") ?: "",
                 )
             }
         return MasterResult(accountId, devices)

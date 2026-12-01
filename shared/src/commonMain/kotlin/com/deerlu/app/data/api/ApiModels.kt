@@ -37,6 +37,8 @@ data class DeviceDto(
     val geneStatus: Int = 0,
     val dtype: Int = 0,
     val deviceStatus: Int = 1,
+    // 校区/企业名（master favos[i].ep.name，缺失时为空）
+    val enterpriseName: String = "",
 )
 
 data class MasterResult(

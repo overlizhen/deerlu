@@ -504,6 +504,7 @@ class DeviceController(
                             geneStatus = dto.geneStatus,
                             deviceStatus = dto.deviceStatus,
                             dtype = dto.dtype,
+                            enterpriseName = dto.enterpriseName,
                         )
                     }
                 ensureVisibleHomeDeviceType(favorites)

@@ -24,6 +24,8 @@ data class Device(
     val geneStatus: Int = 0,
     val deviceStatus: Int = 1,
     val dtype: Int = 0,
+    // 校区/企业名，用于首页卡片副标题（缺失时为空）
+    val enterpriseName: String = "",
 )
 
 // 首页场景类型

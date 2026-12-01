@@ -18,12 +18,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.dp
 import com.deerlu.app.data.model.PaletteStyle
+import com.deerlu.app.data.api.UpdateChecker
 import com.deerlu.app.data.viewmodel.AppViewModel
 import com.deerlu.app.getAppVersion
 import com.deerlu.app.getAppVersionCode
@@ -39,6 +41,7 @@ import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.preference.ArrowPreference
+import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.shader.isRuntimeShaderSupported
 
 private const val SOURCE_URL = "https://github.com/overlizhen/deerlu"
@@ -51,6 +54,9 @@ internal fun SettingsSection(
 ) {
     val state = viewModel.state
     var showDisclaimerDialog by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    var checking by remember { mutableStateOf(false) }
+    var updateResult by remember { mutableStateOf<UpdateChecker.Result?>(null) }
 
     SmallTitle(text = "关于", insideMargin = PaddingValues(16.dp, 8.dp, 16.dp, 0.dp))
     Card(modifier = Modifier.fillMaxWidth()) {
@@ -58,6 +64,39 @@ internal fun SettingsSection(
             BasicComponent(
                 title = "版本",
                 summary = "${getAppVersion()}(${getAppVersionCode()})",
+            )
+            val update = updateResult
+            BasicComponent(
+                title = "检查更新",
+                summary = when {
+                    checking -> "正在检查…"
+                    update == null -> "点击检查 GitHub 上是否有新版本"
+                    update.hasUpdate -> "发现新版本 ${update.latestTag}，点击前往下载"
+                    else -> "已是最新版本"
+                },
+                onClick = {
+                    when {
+                        checking -> Unit
+                        update != null && update.hasUpdate -> {
+                            if (!openExternalUrl(update.releaseUrl)) {
+                                showToast("无法打开浏览器")
+                            }
+                        }
+                        else -> {
+                            checking = true
+                            scope.launch {
+                                val r = UpdateChecker.check()
+                                checking = false
+                                updateResult = r
+                                if (r == null) {
+                                    showToast("检查更新失败，请检查网络")
+                                } else if (!r.hasUpdate) {
+                                    showToast("已是最新版本")
+                                }
+                            }
+                        }
+                    }
+                },
             )
             BasicComponent(
                 title = "查看源代码",
