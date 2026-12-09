@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
@@ -38,6 +39,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
@@ -267,6 +269,8 @@ private fun IosFloatingTabBar(
         modifier =
             Modifier
                 .padding(horizontal = 40.dp)
+                // 底部留白 = 12dp 视觉间距 + 系统导航栏(三键/手势)高度，避免胶囊被虚拟导航栏压住
+                .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))
                 .padding(bottom = 12.dp),
     )
 }
@@ -450,6 +454,10 @@ fun MainScaffold(viewModel: AppViewModel) {
     // 增删查用 MutableList 视图，避免 IDE 在 commonMain 解析 SnapshotStateList（Android 实现 Parcelable）
     val backStack: MutableList<NavKey> = navBackStack
     val floatingNav = viewModel.state.floatingNav
+    // 系统导航栏(三键/手势)底部高度：内容留白需把它算进去，避免被底栏/导航栏遮挡
+    val navBarBottom = with(LocalDensity.current) {
+        WindowInsets.navigationBars.getBottom(this).toDp()
+    }
     val appIsDark =
         when (viewModel.state.themeMode) {
             com.deerlu.app.data.model.ThemeMode.Light -> false
@@ -622,7 +630,7 @@ fun MainScaffold(viewModel: AppViewModel) {
                                 pagerState = pagerState,
                                 navigate = navigate,
                                 // 悬浮玻璃底栏高 62dp + 底部留白 12dp，再留一点余量，内容才不会被压在底栏下
-                                bottomPadding = if (floatingNav) 104.dp else 80.dp,
+                                bottomPadding = (if (floatingNav) 104.dp else 80.dp) + navBarBottom,
                                 blurBackdrop = navBarBackdrop,
                                 wideScreen = false,
                                 camMountPage = mainPagerState.selectedPage,
